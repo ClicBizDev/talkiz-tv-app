@@ -54,7 +54,7 @@
           Mentions Légales
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Site : <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> &bull; Dernière mise à jour : [Date]
+          Site : <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> &bull; Dernière mise à jour : 01/12/2026
         </p>
 
         <v-divider class="mb-6" />
@@ -65,14 +65,14 @@
             Le site <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (service <strong>Talkiz Video</strong>) est édité par :
           </p>
           <ul class="legal-list mb-0">
-            <li><strong>Raison sociale :</strong> [Dénomination sociale de votre SAS]</li>
-            <li><strong>Forme juridique :</strong> Société par Actions Simplifiée (SAS) au capital social de [Montant] euros</li>
-            <li><strong>Siège social :</strong> [Adresse complète]</li>
-            <li><strong>Immatriculation :</strong> RCS [Ville] n° [Numéro SIREN] – SIRET [Numéro SIRET]</li>
-            <li><strong>Numéro de TVA intracommunautaire :</strong> [FR XX XXXXXXXXX]</li>
-            <li><strong>E-mail de contact :</strong> <a href="mailto:contact@talkiz.ai" class="text-primary">[contact@talkiz.ai]</a></li>
-            <li><strong>Téléphone :</strong> [Numéro de téléphone professionnel]</li>
-            <li><strong>Directeur de la publication :</strong> [Prénom Nom], en qualité de Président de la société</li>
+            <li><strong>Raison sociale :</strong> Talkiz SAS</li>
+            <li><strong>Forme juridique :</strong> Société par Actions Simplifiée (SAS) au capital social de 20 000 euros</li>
+            <li><strong>Siège social :</strong> 22 rue Emile Zola, 92130 Issy-les-Moulineaux, France</li>
+            <li><strong>Immatriculation :</strong> RCS Nanterre 109 416 396</li>
+            <li><strong>Numéro de TVA intracommunautaire :</strong> FR36109416396</li>
+            <li><strong>E-mail de contact :</strong> <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a></li>
+            <li><strong>Téléphone :</strong> +33 6 61 95 71 20</li>
+            <li><strong>Directeur de la publication :</strong> Frédéric Néret</li>
           </ul>
         </section>
 
@@ -88,7 +88,7 @@
 
           <p class="mb-1"><strong>Hébergement de la base de données :</strong></p>
           <p class="mb-0">
-            Supabase, Inc. (infrastructure hébergée en Union européenne – Irlande, région <code>eu-west-1</code>)<br />
+            Supabase, Inc. (infrastructure hébergée en Union européenne – France, région <code>eu-west-3</code>)<br />
             970 Toa Payoh North #07-04, Singapore 318992 – Site web : <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" class="text-primary">https://supabase.com</a>
           </p>
         </section>
@@ -96,7 +96,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">3. Propriété intellectuelle et non-affiliation</h2>
           <p>
-            L’ensemble des éléments composant le site <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (marque Talkiz Video, logo, interface, textes, codes sources, architecture logicielle) est la propriété exclusive de [Dénomination sociale de votre SAS], protégé par le Code de la propriété intellectuelle. Toute reproduction ou représentation totale ou partielle sans autorisation écrite préalable est interdite.
+            L’ensemble des éléments composant le site <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (marque Talkiz, logo, interface, textes, codes sources, architecture logicielle) est la propriété exclusive de Talkiz SAS, protégé par le Code de la propriété intellectuelle. Toute reproduction ou représentation totale ou partielle sans autorisation écrite préalable est interdite.
           </p>
           <div class="legal-callout">
             <strong>Clause de non-affiliation :</strong> Talkiz Video est un service indépendant. Il n’est ni affilié, ni sponsorisé, ni approuvé par YouTube ou Google LLC. YouTube est une marque déposée de Google LLC. Les vidéos visionnées via le lecteur officiel YouTube intégré demeurent la propriété exclusive de leurs titulaires de droits respectifs.
@@ -106,14 +106,14 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">4. Signalement de contenu et droits d’auteur</h2>
           <p class="mb-0">
-            Tout créateur de contenu, ayant droit ou tiers souhaitant signaler un contenu ou demander le blocage de l’analyse d’une URL YouTube sur le Service peut contacter l’Éditeur à l’adresse : <a href="mailto:legal@talkiz.ai" class="text-primary">[legal@talkiz.ai]</a>, en précisant l’URL YouTube concernée et les motifs de sa demande.
+            Tout créateur de contenu, ayant droit ou tiers souhaitant signaler un contenu ou demander le blocage de l’analyse d’une URL YouTube sur le Service peut contacter l’Éditeur à l’adresse : <a href="mailto:legal@talkiz.com" class="text-primary">legal@talkiz.com</a>, en précisant l’URL YouTube concernée et les motifs de sa demande.
           </p>
         </section>
 
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">5. Données personnelles et cookies</h2>
           <p class="mb-0">
-            Les modalités de collecte, de traitement et de conservation des données personnelles ainsi que l’usage des cookies strictement nécessaires sont détaillés dans notre <NuxtLink to="/confidentialite?lang=fr" class="text-primary font-weight-medium">Politique de Confidentialité</NuxtLink>. Pour exercer vos droits (RGPD), vous pouvez nous écrire à <a href="mailto:privacy@talkiz.ai" class="text-primary">[privacy@talkiz.ai]</a> ou supprimer directement votre compte depuis votre espace personnel.
+            Les modalités de collecte, de traitement et de conservation des données personnelles ainsi que l’usage des cookies strictement nécessaires sont détaillés dans notre <NuxtLink to="/confidentialite?lang=fr" class="text-primary font-weight-medium">Politique de Confidentialité</NuxtLink>. Pour exercer vos droits (RGPD), vous pouvez nous écrire à <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a> ou supprimer directement votre compte depuis votre espace personnel.
           </p>
         </section>
 
@@ -123,9 +123,9 @@
             Conformément aux articles L.612-1 et suivants du Code de la consommation, tout utilisateur consommateur dispose du droit de recourir gratuitement à un médiateur de la consommation en cas de litige non résolu amiablement avec l’Éditeur :
           </p>
           <ul class="legal-list mb-0">
-            <li><strong>Médiateur désigné :</strong> [Nom du médiateur agréé, ex. CM2C]</li>
-            <li><strong>Adresse :</strong> [Adresse postale du médiateur]</li>
-            <li><strong>Site web :</strong> [URL du médiateur]</li>
+            <li><strong>Médiateur désigné :</strong> CM2C</li>
+            <li><strong>Adresse :</strong> 49 rue de Ponthieu</li>
+            <li><strong>Site web :</strong> https://cm2c.net</li>
           </ul>
         </section>
       </template>

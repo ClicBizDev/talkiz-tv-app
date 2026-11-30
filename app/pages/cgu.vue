@@ -54,7 +54,7 @@
           Conditions Générales d'Utilisation et de Vente (CGU / CGV)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service : Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Dernière mise à jour : [Date]
+          Service : Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Dernière mise à jour : 01/12/2026
         </p>
 
         <v-divider class="mb-6" />
@@ -65,10 +65,10 @@
             Les présentes Conditions Générales d’Utilisation et de Vente (ci-après les « CGU/CGV ») régissent l’accès et l’utilisation du service en ligne <strong>Talkiz Video</strong>, accessible à l’adresse <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (ci-après le « Service »), édité par :
           </p>
           <ul class="legal-list mb-3">
-            <li><strong>Société</strong> : [Dénomination sociale de votre SAS], SAS au capital de [Montant] €, immatriculée au RCS de [Ville] sous le numéro [SIRET/SIREN], TVA intracommunautaire [Numéro].</li>
-            <li><strong>Siège social</strong> : [Adresse complète].</li>
-            <li><strong>Directeur de la publication</strong> : [Prénom Nom].</li>
-            <li><strong>Contact</strong> : <a href="mailto:contact@talkiz.ai" class="text-primary">[contact@talkiz.ai]</a>.</li>
+            <li><strong>Société</strong> : Talkiz, SAS au capital de 20 000 €, immatriculée au RCS de Nanterre sous le numéro 109 416 396 00017, TVA intracommunautaire FR36109416396.</li>
+            <li><strong>Siège social</strong> : 22 rue Emile Zola, 92130 ISSY-LES-MOULINEAUX, France.</li>
+            <li><strong>Directeur de la publication</strong> : Fredéric Néret.</li>
+            <li><strong>Contact</strong> : <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a>.</li>
             <li><strong>Hébergeur applicatif</strong> : OVHcloud (2 rue Kellermann, 59100 Roubaix, France) ; base de données hébergée par Supabase (Irlande, Union européenne).</li>
           </ul>
           <div class="legal-callout">
@@ -117,7 +117,7 @@
 
           <h3 class="text-subtitle-1 font-weight-bold mb-2 mt-4">4.3. Durée de validité des crédits</h3>
           <p>
-            Les crédits achetés sont valables pendant une durée de [12 ou 24 mois] à compter de leur date d’achat. Sauf disposition légale impérative contraire, les crédits consommés ou expirés ne sont ni remboursables ni échangeables. En cas de suppression volontaire du compte par l’Utilisateur, les crédits restants sont définitivement perdus.
+            Les crédits achetés sont valables pendant une durée de 12 mois à compter de leur date d’achat. Sauf disposition légale impérative contraire, les crédits consommés ou expirés ne sont ni remboursables ni échangeables. En cas de suppression volontaire du compte par l’Utilisateur, les crédits restants sont définitivement perdus.
           </p>
 
           <h3 class="text-subtitle-1 font-weight-bold mb-2 mt-4">4.4. Droit de rétractation (Utilisateurs consommateurs – B2C)</h3>
@@ -165,7 +165,7 @@
             La marque Talkiz Video, l’interface, les logiciels, les bases de données et les textes du site sont la propriété exclusive de l’Éditeur. Les vidéos accessibles via le lecteur YouTube intégré demeurent la propriété exclusive de leurs titulaires de droits respectifs.
           </p>
           <p>
-            Tout ayant droit estimant qu’un contenu ou une analyse porte atteinte à ses droits peut notifier l’Éditeur à l’adresse <a href="mailto:legal@talkiz.ai" class="text-primary">[legal@talkiz.ai]</a> en précisant l’URL YouTube concernée et les motifs de sa demande. L’Éditeur s’engage à traiter la demande dans les meilleurs délais et peut bloquer techniquement l’analyse de toute URL signalée.
+            Tout ayant droit estimant qu’un contenu ou une analyse porte atteinte à ses droits peut notifier l’Éditeur à l’adresse <a href="mailto:legal@talkiz.com" class="text-primary">legal@talkiz.com</a> en précisant l’URL YouTube concernée et les motifs de sa demande. L’Éditeur s’engage à traiter la demande dans les meilleurs délais et peut bloquer techniquement l’analyse de toute URL signalée.
           </p>
         </section>
 
@@ -183,10 +183,10 @@
           <h2 class="text-h6 font-weight-bold mb-3">Article 8 – Droit applicable, médiation et litiges</h2>
           <p>Les présentes CGU/CGV sont soumises au droit français.</p>
           <p>
-            Conformément aux articles L.612-1 et suivants du Code de la consommation, l’Utilisateur consommateur a le droit de recourir gratuitement à un médiateur de la consommation en vue de la résolution amiable d’un litige après réclamation écrite préalable auprès de l’Éditeur : [Nom, adresse postale et site web du médiateur choisi, ex. CM2C ou Médiation de la Consommation].
+            Conformément aux articles L.612-1 et suivants du Code de la consommation, l’Utilisateur consommateur a le droit de recourir gratuitement à un médiateur de la consommation en vue de la résolution amiable d’un litige après réclamation écrite préalable auprès de l’Éditeur : CM2C - 49 Rue de Ponthieu, 75008 Paris.
           </p>
           <p class="mb-0">
-            À défaut d’accord amiable, les litiges avec un consommateur relèvent des juridictions compétentes en application du Code de procédure civile et du Code de la consommation ; les litiges avec un professionnel relèvent de la compétence exclusive du Tribunal de commerce de [Nanterre / Paris].
+            À défaut d’accord amiable, les litiges avec un consommateur relèvent des juridictions compétentes en application du Code de procédure civile et du Code de la consommation ; les litiges avec un professionnel relèvent de la compétence exclusive du Tribunal de commerce de Nanterre.
           </p>
         </section>
       </template>
@@ -197,7 +197,7 @@
           Terms of Use and Sale
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service: Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Last updated: [Date]
+          Service: Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Last updated: 12-01 2026
         </p>
 
         <v-divider class="mb-6" />
@@ -205,13 +205,13 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">Article 1 – Purpose and Legal Information</h2>
           <p>
-            These General Terms of Use and Sale (hereinafter the "Terms") govern access to and use of the online service <strong>Talkiz Video</strong>, accessible at <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (hereinafter the "Service"), published by:
+            These General Terms of Use and Sale (hereinafter the "Terms") govern access to and use of the online service <strong>Talkiz</strong>, accessible at <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (hereinafter the "Service"), published by:
           </p>
           <ul class="legal-list mb-3">
-            <li><strong>Company</strong>: [Company Name], French SAS with share capital of €[Amount], registered with the Trade and Companies Register of [City] under number [SIRET/SIREN], EU VAT number [VAT Number].</li>
-            <li><strong>Registered office</strong>: [Full Address].</li>
-            <li><strong>Publication Director</strong>: [First Name Last Name].</li>
-            <li><strong>Contact</strong>: <a href="mailto:contact@talkiz.ai" class="text-primary">[contact@talkiz.ai]</a>.</li>
+            <li><strong>Company</strong>: Talkiz, French SAS with share capital of €20 000, registered with the Trade and Companies Register of Nanterre under number 109 416 396 00017, EU VAT number FR36109416396.</li>
+            <li><strong>Registered office</strong>: 22 rue Emile Zola, 92130 Issy-les-Moulineaux, France.</li>
+            <li><strong>Publication Director</strong>: Frédéric Néret.</li>
+            <li><strong>Contact</strong>: <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a>.</li>
             <li><strong>Application host</strong>: OVHcloud (2 rue Kellermann, 59100 Roubaix, France); database hosted by Supabase (Ireland, European Union).</li>
           </ul>
           <div class="legal-callout">
@@ -260,7 +260,7 @@
 
           <h3 class="text-subtitle-1 font-weight-bold mb-2 mt-4">4.3. Credit Validity</h3>
           <p>
-            Purchased credits are valid for [12 or 24 months] from the date of purchase. Unless otherwise required by mandatory law, consumed or expired credits are non-refundable and non-exchangeable. Upon voluntary account deletion by the User, any remaining credits are permanently forfeited.
+            Purchased credits are valid for 12 months from the date of purchase. Unless otherwise required by mandatory law, consumed or expired credits are non-refundable and non-exchangeable. Upon voluntary account deletion by the User, any remaining credits are permanently forfeited.
           </p>
 
           <h3 class="text-subtitle-1 font-weight-bold mb-2 mt-4">4.4. Right of Withdrawal (Consumer Users – B2C)</h3>
@@ -308,7 +308,7 @@
             The Talkiz Video brand, interface, software, databases, and website texts are the exclusive property of the Publisher. Videos accessed via the embedded YouTube player remain the exclusive property of their respective rights holders.
           </p>
           <p>
-            Any rights holder who believes that content or an analysis infringes their rights may notify the Publisher at <a href="mailto:legal@talkiz.ai" class="text-primary">[legal@talkiz.ai]</a> specifying the relevant YouTube URL and the grounds for their request. The Publisher undertakes to process the request promptly and may technically block analysis of any reported URL.
+            Any rights holder who believes that content or an analysis infringes their rights may notify the Publisher at <a href="mailto:legal@talkiz.com" class="text-primary">legal@talkiz.com</a> specifying the relevant YouTube URL and the grounds for their request. The Publisher undertakes to process the request promptly and may technically block analysis of any reported URL.
           </p>
         </section>
 
@@ -326,10 +326,10 @@
           <h2 class="text-h6 font-weight-bold mb-3">Article 8 – Governing Law, Mediation, and Disputes</h2>
           <p>These Terms are governed by French law.</p>
           <p>
-            In accordance with Articles L.612-1 et seq. of the French Consumer Code, consumer Users have the right to use a consumer mediator free of charge to seek an amicable resolution of a dispute following a prior written complaint to the Publisher: [Name, postal address, and website of the appointed mediator, e.g., CM2C].
+            In accordance with Articles L.612-1 et seq. of the French Consumer Code, consumer Users have the right to use a consumer mediator free of charge to seek an amicable resolution of a dispute following a prior written complaint to the Publisher: CM2C - 49 Rue de Ponthieu, 75008 Paris.
           </p>
           <p class="mb-0">
-            Failing amicable settlement, disputes with a consumer shall fall under the jurisdiction of the competent courts pursuant to the French Code of Civil Procedure and Consumer Code; disputes with a business User shall fall under the exclusive jurisdiction of the Commercial Court of [Nanterre / Paris].
+            Failing amicable settlement, disputes with a consumer shall fall under the jurisdiction of the competent courts pursuant to the French Code of Civil Procedure and Consumer Code; disputes with a business User shall fall under the exclusive jurisdiction of the Commercial Court of Nanterre.
           </p>
         </section>
       </template>

@@ -143,7 +143,7 @@
             <li>d’utiliser l’assistant IA dans le but d’extraire ou de reconstituer la transcription intégrale mot à mot d’une œuvre protégée.</li>
           </ul>
           <p>
-            L’espace <em>Mes vidéos</em> de l’Utilisateur est strictement privé. Le Service ne propose aucune indexation publique ni aucun lien public d’accès aux analyses réalisées.
+            L’espace <em>Mes vidéos</em>, les analyses générées et les conversations de l’Utilisateur sont strictement privés et ne font l’objet d’aucun lien de partage public. À titre d’exemples de découverte, la page d’accueil peut afficher de manière strictement anonyme les métadonnées publiques YouTube (vignette, titre, date) de vidéos publiques récemment explorées sur le Service, sans jamais exposer l’identité des Utilisateurs ni le contenu de leurs analyses ou conversations.
           </p>
 
           <h3 class="text-subtitle-1 font-weight-bold mb-2 mt-4">5.2. Export et partage externe des conversations</h3>
@@ -286,7 +286,7 @@
             <li>using the AI assistant for the purpose of extracting or reconstructing a verbatim full transcript of a protected work.</li>
           </ul>
           <p>
-            The User's <em>My Videos</em> workspace is strictly private. The Service provides no public indexing and no public sharing link to generated analyses.
+            The User's <em>My Videos</em> workspace, generated analyses, and conversations are strictly private and have no public sharing links. For discovery purposes, the homepage may display, in a strictly anonymous manner, public YouTube metadata (thumbnail, title, date) of public videos recently explored on the Service, without ever exposing Users' identities or the content of their analyses or conversations.
           </p>
 
           <h3 class="text-subtitle-1 font-weight-bold mb-2 mt-4">5.2. Export and External Sharing of Conversations</h3>

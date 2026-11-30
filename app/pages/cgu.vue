@@ -162,7 +162,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">Article 6 – Propriété intellectuelle et procédure de retrait</h2>
           <p>
-            La marque Talkiz Video, l’interface, les logiciels, les bases de données et les textes du site sont la propriété exclusive de l’Éditeur. Les vidéos accessibles via le lecteur YouTube intégré demeurent la propriété exclusive de leurs titulaires de droits respectifs.
+            La marque Talkiz, l’interface, les logiciels, les bases de données et les textes du site sont la propriété exclusive de l’Éditeur. Les vidéos accessibles via le lecteur YouTube intégré demeurent la propriété exclusive de leurs titulaires de droits respectifs.
           </p>
           <p>
             Tout ayant droit estimant qu’un contenu ou une analyse porte atteinte à ses droits peut notifier l’Éditeur à l’adresse <a href="mailto:legal@talkiz.com" class="text-primary">legal@talkiz.com</a> en précisant l’URL YouTube concernée et les motifs de sa demande. L’Éditeur s’engage à traiter la demande dans les meilleurs délais et peut bloquer techniquement l’analyse de toute URL signalée.
@@ -197,7 +197,7 @@
           Terms of Use and Sale
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service: Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Last updated: 12-01 2026
+          Service: Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Last updated: December 1, 2026
         </p>
 
         <v-divider class="mb-6" />
@@ -205,14 +205,14 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">Article 1 – Purpose and Legal Information</h2>
           <p>
-            These General Terms of Use and Sale (hereinafter the "Terms") govern access to and use of the online service <strong>Talkiz</strong>, accessible at <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (hereinafter the "Service"), published by:
+            These General Terms of Use and Sale (hereinafter the "Terms") govern access to and use of the online service <strong>Talkiz Video</strong>, accessible at <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (hereinafter the "Service"), published by:
           </p>
           <ul class="legal-list mb-3">
             <li><strong>Company</strong>: Talkiz, French SAS with share capital of €20 000, registered with the Trade and Companies Register of Nanterre under number 109 416 396 00017, EU VAT number FR36109416396.</li>
             <li><strong>Registered office</strong>: 22 rue Emile Zola, 92130 Issy-les-Moulineaux, France.</li>
             <li><strong>Publication Director</strong>: Frédéric Néret.</li>
             <li><strong>Contact</strong>: <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a>.</li>
-            <li><strong>Application host</strong>: OVHcloud (2 rue Kellermann, 59100 Roubaix, France); database hosted by Supabase (Ireland, European Union).</li>
+            <li><strong>Application host</strong>: OVHcloud (2 rue Kellermann, 59100 Roubaix, France); database hosted by Supabase (Singapore).</li>
           </ul>
           <div class="legal-callout">
             <strong>Non-affiliation notice:</strong> Talkiz Video is an independent service. It is not affiliated with, sponsored by, or endorsed by YouTube or Google LLC. YouTube is a registered trademark of Google LLC.
@@ -235,7 +235,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">Article 3 – Access, User Account, and Security</h2>
           <p>
-            Access to the Service requires creating a personal account via a third-party authentication provider (currently Google OAuth, and subsequently Apple or email magic link). The User guarantees the accuracy of their account information and remains responsible for keeping their credentials confidential.
+            Access to the Service requires creating a personal account via a third-party authentication provider (currently Google OAuth). The User guarantees the accuracy of their account information and remains responsible for keeping their credentials confidential.
           </p>
           <p>
             The Publisher reserves the right to suspend or delete any account in the event of a breach of these Terms, fraudulent use, or any attempt to bypass technical limitations.

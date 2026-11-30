@@ -54,7 +54,7 @@
           Politique de Confidentialité (RGPD)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service : Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Dernière mise à jour : [Date]
+          Service : Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Dernière mise à jour : 01/12/2026
         </p>
 
         <v-divider class="mb-6" />
@@ -62,10 +62,10 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">1. Responsable de traitement</h2>
           <p>
-            Le responsable du traitement des données personnelles collectées sur <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> est la société <strong>[Dénomination sociale de votre SAS]</strong>, domiciliée au [Adresse complète].
+            Le responsable du traitement des données personnelles collectées sur <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> est la société <strong>Talkiz SAS</strong>, domiciliée au 22 rue Emile Zola, 92130 ISSY-LES-MOULINEAUX, France.
           </p>
           <p class="mb-0">
-            Pour toute question relative à vos données personnelles ou pour exercer vos droits : <a href="mailto:privacy@talkiz.ai" class="text-primary">[privacy@talkiz.ai]</a>.
+            Pour toute question relative à vos données personnelles ou pour exercer vos droits : <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>.
           </p>
         </section>
 
@@ -103,7 +103,7 @@
                 </tr>
                 <tr>
                   <td><strong>Données de facturation et transactions</strong></td>
-                  <td>Achat de packs de crédits via Stripe, obligations comptables et fiscales (aucune donnée CB stockée par Talkiz)</td>
+                  <td>Achat de packs de crédits via Stripe, obligations comptables et fiscales (aucune donnée CB stockée par Talkiz SAS)</td>
                   <td>Exécution du contrat (art. 6.1.b) et obligation légale (art. 6.1.c)</td>
                 </tr>
               </tbody>
@@ -129,15 +129,15 @@
                 <tr>
                   <td><strong>OVHcloud</strong></td>
                   <td>Hébergement applicatif (frontend &amp; backend)</td>
-                  <td>France (Union européenne)</td>
+                  <td>France (Strasbourg) – <code>SBG5</code> (Union européenne)</td>
                 </tr>
                 <tr>
                   <td><strong>Supabase</strong></td>
                   <td>Base de données PostgreSQL et authentification</td>
-                  <td>Irlande – <code>eu-west-1</code> (Union européenne)</td>
+                  <td>France (Paris) – <code>eu-west-3</code> (Union européenne)</td>
                 </tr>
                 <tr>
-                  <td><strong>Google LLC</strong> (OAuth, Gemini API, Gmail/SMTP)</td>
+                  <td><strong>Google LLC</strong> (OAuth, Gemini API, Gmail/SMTP, Gemini Live)</td>
                   <td>Authentification, analyse multimodale des URLs YouTube (API payante sans entraînement), e-mails de notification</td>
                   <td>UE / États-Unis (EU-US Data Privacy Framework et Clauses Contractuelles Types)</td>
                 </tr>
@@ -180,7 +180,7 @@
             Conformément au RGPD et à la loi Informatique et Libertés, vous disposez des droits d’accès, de rectification, d’effacement, de limitation, d’opposition et de portabilité de vos données, ainsi que du droit de définir des directives post-mortem.
           </p>
           <p class="mb-0">
-            Vous pouvez supprimer à tout moment une vidéo de votre bibliothèque ou supprimer intégralement votre compte et toutes les données associées directement depuis le panneau <strong>Mon compte</strong>, ou en écrivant à <a href="mailto:privacy@talkiz.ai" class="text-primary">[privacy@talkiz.ai]</a>. Vous disposez également du droit d’introduire une réclamation auprès de la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-primary">www.cnil.fr</a>).
+            Vous pouvez supprimer à tout moment une vidéo de votre bibliothèque ou supprimer intégralement votre compte et toutes les données associées directement depuis le panneau <strong>Mon compte</strong>, ou en écrivant à <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>. Vous disposez également du droit d’introduire une réclamation auprès de la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-primary">www.cnil.fr</a>).
           </p>
         </section>
       </template>
@@ -191,7 +191,7 @@
           Privacy Policy (GDPR)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service: Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Last updated: [Date]
+          Service: Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Last updated: December 1, 2026
         </p>
 
         <v-divider class="mb-6" />
@@ -199,10 +199,10 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">1. Data Controller</h2>
           <p>
-            The data controller for personal data collected on <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> is <strong>[Company Name]</strong>, located at [Full Address].
+            The data controller for personal data collected on <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> is <strong>Talkiz SAS</strong>, located at 22 rue Emile Zola, 92130 ISSY-LES-MOULINEAUX, France.
           </p>
           <p class="mb-0">
-            For any questions regarding your personal data or to exercise your rights: <a href="mailto:privacy@talkiz.ai" class="text-primary">[privacy@talkiz.ai]</a>.
+            For any questions regarding your personal data or to exercise your rights: <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>.
           </p>
         </section>
 
@@ -240,7 +240,7 @@
                 </tr>
                 <tr>
                   <td><strong>Billing and transaction data</strong></td>
-                  <td>Purchase of credit packs via Stripe, accounting and tax obligations (no card data stored by Talkiz)</td>
+                  <td>Purchase of credit packs via Stripe, accounting and tax obligations (no card data stored by Talkiz SAS)</td>
                   <td>Performance of a contract (Art. 6(1)(b)) and legal obligation (Art. 6(1)(c))</td>
                 </tr>
               </tbody>
@@ -317,7 +317,7 @@
             Under the GDPR and the French Data Protection Act, you have the right to access, rectify, erase, restrict, object to, and port your personal data, as well as the right to define post-mortem directives.
           </p>
           <p class="mb-0">
-            You may delete any video from your library at any time or permanently delete your entire account and all associated data directly from the <strong>My Account</strong> panel, or by writing to <a href="mailto:privacy@talkiz.ai" class="text-primary">[privacy@talkiz.ai]</a>. You also have the right to lodge a complaint with the French supervisory authority (CNIL – <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-primary">www.cnil.fr</a>).
+            You may delete any video from your library at any time or permanently delete your entire account and all associated data directly from the <strong>My Account</strong> panel, or by writing to <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>. You also have the right to lodge a complaint with the French supervisory authority (CNIL – <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-primary">www.cnil.fr</a>).
           </p>
         </section>
       </template>

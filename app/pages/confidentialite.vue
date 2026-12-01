@@ -129,23 +129,25 @@
                 <tr>
                   <td><strong>OVHcloud</strong></td>
                   <td>Hébergement applicatif (frontend &amp; backend)</td>
-                  <td>France (Strasbourg) – <code>SBG5</code> (Union européenne)</td>
+                  <td>France – <code>SBG5</code> (Union européenne)</td>
                 </tr>
                 <tr>
                   <td><strong>Supabase</strong></td>
                   <td>Base de données PostgreSQL et authentification</td>
-                  <td>France (Paris) – <code>eu-west-3</code> (Union européenne)</td>
+                  <td>France  – <code>eu-west-3</code> (Union européenne)</td>
                 </tr>
                 <tr>
-                  <td><strong>Google LLC</strong> (OAuth, Gemini API, Gmail/SMTP, Gemini Live)</td>
-                  <td>Authentification, analyse multimodale des URLs YouTube (API payante sans entraînement), e-mails de notification</td>
+                  <td><strong>Google LLC</strong> (OAuth, Gemini API, Gemini Live, Gmail/SMTP)</td>
+                  <td>Authentification, analyse multimodale des URLs YouTube, traitement du flux vocal en temps réel et génération des réponses (API payante sans entraînement), e-mails de notification</td>
                   <td>UE / États-Unis (EU-US Data Privacy Framework et Clauses Contractuelles Types)</td>
                 </tr>
+                <!--
                 <tr>
                   <td><strong>OpenAI</strong> (Realtime / GPT-Live API)</td>
                   <td>Traitement du flux vocal en temps réel (WebRTC) et génération des réponses (API sans entraînement par défaut)</td>
                   <td>États-Unis (DPA et Clauses Contractuelles Types)</td>
                 </tr>
+                -->
                 <tr>
                   <td><strong>Stripe</strong></td>
                   <td>Paiement en ligne sécurisé (certifié PCI-DSS)</td>
@@ -274,15 +276,17 @@
                   <td>Ireland – <code>eu-west-1</code> (European Union)</td>
                 </tr>
                 <tr>
-                  <td><strong>Google LLC</strong> (OAuth, Gemini API, Gmail/SMTP)</td>
-                  <td>Authentication, multimodal analysis of YouTube URLs (paid API, no training), notification emails</td>
+                  <td><strong>Google LLC</strong> (OAuth, Gemini API, Gemini Live, Gmail/SMTP)</td>
+                  <td>Authentication, multimodal analysis of YouTube URLs, real-time voice stream processing and response generation (paid API, no training), notification emails</td>
                   <td>EU / United States (EU-US Data Privacy Framework &amp; Standard Contractual Clauses)</td>
                 </tr>
+                <!--
                 <tr>
                   <td><strong>OpenAI</strong> (Realtime / GPT-Live API)</td>
                   <td>Real-time voice stream processing (WebRTC) and response generation (API without training by default)</td>
                   <td>United States (DPA &amp; Standard Contractual Clauses)</td>
                 </tr>
+                -->
                 <tr>
                   <td><strong>Stripe</strong></td>
                   <td>Secure online payment (PCI-DSS certified)</td>

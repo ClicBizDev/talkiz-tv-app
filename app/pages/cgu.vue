@@ -172,7 +172,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">Article 7 – Disponibilité et limitation de responsabilité</h2>
           <p>
-            Le Service repose sur des services tiers essentiels (YouTube IFrame, API Google Gemini, API OpenAI, Stripe). L’Éditeur est tenu à une obligation de moyens et ne saurait être tenu responsable en cas d’interruption, de modification ou de restriction technique décidée par ces plateformes tierces.
+            Le Service repose sur des services tiers essentiels (YouTube IFrame, API Google Gemini<!-- , API OpenAI -->, Stripe). L’Éditeur est tenu à une obligation de moyens et ne saurait être tenu responsable en cas d’interruption, de modification ou de restriction technique décidée par ces plateformes tierces.
           </p>
           <p>
             La responsabilité de l’Éditeur ne pourra être engagée pour les dommages indirects (perte de chance, perte de données, préjudice commercial) ni au-delà du montant total payé par l’Utilisateur au cours des douze (12) derniers mois.
@@ -315,7 +315,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">Article 7 – Availability and Limitation of Liability</h2>
           <p>
-            The Service relies on essential third-party services (YouTube IFrame, Google Gemini API, OpenAI API, Stripe). The Publisher is bound by a best-efforts obligation and cannot be held liable for any interruption, modification, or technical restriction decided by these third-party platforms.
+            The Service relies on essential third-party services (YouTube IFrame, Google Gemini API<!-- , OpenAI API -->, Stripe). The Publisher is bound by a best-efforts obligation and cannot be held liable for any interruption, modification, or technical restriction decided by these third-party platforms.
           </p>
           <p>
             The Publisher shall not be liable for indirect damages (loss of opportunity, loss of data, commercial loss) nor beyond the total amount paid by the User over the preceding twelve (12) months.

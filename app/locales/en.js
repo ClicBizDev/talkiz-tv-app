@@ -81,10 +81,12 @@ export default {
       'You are interacting with an artificial intelligence. Responses may contain inaccuracies: always verify important information in the original video.',
     micConsent: {
       title: 'Microphone activation',
-      bodyBefore: 'To answer your spoken questions, your voice stream is transmitted in real time to our technical providers ',
-      bodyProvider: 'OpenAI',
-      bodyProviderAnd: ' and ',
-      bodyProvider2: 'Google',
+      bodyBefore: 'To answer your spoken questions, your voice stream is transmitted in real time to our technical provider ',
+      // OpenAI fallback (commented while running 100% Google Gemini Live):
+      // bodyProvider: 'OpenAI', bodyProviderAnd: ' and ', bodyProvider2: 'Google',
+      bodyProvider: 'Google',
+      bodyProviderAnd: '',
+      bodyProvider2: '',
       bodyAfter:
         ' (United States, not used for model training). Your voice is not recorded or stored as an audio file on our servers.',
       privacyLink: 'Read our Privacy Policy',

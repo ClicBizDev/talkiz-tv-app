@@ -124,8 +124,8 @@
           </p>
           <ul class="legal-list mb-0">
             <li><strong>Médiateur désigné :</strong> CM2C</li>
-            <li><strong>Adresse :</strong> 49 rue de Ponthieu</li>
-            <li><strong>Site web :</strong> https://cm2c.net</li>
+            <li><strong>Adresse :</strong> 49 rue de Ponthieu, 75008 Paris, France</li>
+            <li><strong>Site web :</strong> <a href="https://cm2c.net" target="_blank" rel="noopener noreferrer" class="text-primary">https://cm2c.net</a></li>
           </ul>
         </section>
       </template>
@@ -136,7 +136,7 @@
           Legal Notice
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Website: <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> &bull; Last updated: [Date]
+          Website: <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> &bull; Last updated: December 1, 2026
         </p>
 
         <v-divider class="mb-6" />
@@ -147,14 +147,14 @@
             The website <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (<strong>Talkiz Video</strong> service) is published by:
           </p>
           <ul class="legal-list mb-0">
-            <li><strong>Company name:</strong> [Company Name]</li>
-            <li><strong>Legal form:</strong> French Simplified Joint-Stock Company (SAS) with share capital of €[Amount]</li>
-            <li><strong>Registered office:</strong> [Full Address]</li>
-            <li><strong>Registration:</strong> Trade &amp; Companies Register (RCS) of [City] No. [SIREN] – SIRET [SIRET]</li>
-            <li><strong>EU VAT number:</strong> [FR XX XXXXXXXXX]</li>
-            <li><strong>Contact email:</strong> <a href="mailto:contact@talkiz.ai" class="text-primary">[contact@talkiz.ai]</a></li>
-            <li><strong>Phone:</strong> [Business Phone Number]</li>
-            <li><strong>Publication Director:</strong> [First Name Last Name], President of the company</li>
+            <li><strong>Company name:</strong> Talkiz SAS</li>
+            <li><strong>Legal form:</strong> French Simplified Joint-Stock Company (SAS) with share capital of €20,000</li>
+            <li><strong>Registered office:</strong> 22 rue Emile Zola, 92130 Issy-les-Moulineaux, France</li>
+            <li><strong>Registration:</strong> Trade &amp; Companies Register (RCS) of Nanterre 109 416 396</li>
+            <li><strong>EU VAT number:</strong> FR36109416396</li>
+            <li><strong>Contact email:</strong> <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a></li>
+            <li><strong>Phone:</strong> +33 6 61 95 71 20</li>
+            <li><strong>Publication Director:</strong> Frédéric Néret</li>
           </ul>
         </section>
 
@@ -165,12 +165,12 @@
           <p>
             OVH SAS<br />
             2 rue Kellermann – 59100 Roubaix – France<br />
-            Website: <a href="https://www.ovhcloud.com" target="_blank" rel="noopener noreferrer" class="text-primary">https://www.ovhcloud.com</a> – Phone: +33 9 72 10 10 07
+            Website: <a href="https://www.ovhcloud.com" target="_blank" rel="noopener noreferrer" class="text-primary">https://www.ovhcloud.com</a> – Phone: 1007 (or +33 9 72 10 10 07)
           </p>
 
           <p class="mb-1"><strong>Database hosting:</strong></p>
           <p class="mb-0">
-            Supabase, Inc. (infrastructure hosted in the European Union – Ireland, region <code>eu-west-1</code>)<br />
+            Supabase, Inc. (infrastructure hosted in the European Union – France, region <code>eu-west-3</code>)<br />
             970 Toa Payoh North #07-04, Singapore 318992 – Website: <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" class="text-primary">https://supabase.com</a>
           </p>
         </section>
@@ -178,7 +178,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">3. Intellectual Property and Non-Affiliation</h2>
           <p>
-            All elements comprising the website <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (Talkiz Video trademark, logo, interface, texts, source code, software architecture) are the exclusive property of [Company Name] and are protected under intellectual property law. Any total or partial reproduction or representation without prior written authorization is prohibited.
+            All elements comprising the website <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (Talkiz trademark, logo, interface, texts, source code, software architecture) are the exclusive property of Talkiz SAS and are protected under intellectual property law. Any total or partial reproduction or representation without prior written authorization is prohibited.
           </p>
           <div class="legal-callout">
             <strong>Non-affiliation clause:</strong> Talkiz Video is an independent service. It is not affiliated with, sponsored by, or endorsed by YouTube or Google LLC. YouTube is a registered trademark of Google LLC. Videos viewed through the embedded official YouTube player remain the exclusive property of their respective rights holders.
@@ -188,14 +188,14 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">4. Content Reporting and Copyright</h2>
           <p class="mb-0">
-            Any content creator, rights holder, or third party wishing to report content or request the blocking of analysis of a YouTube URL on the Service may contact the Publisher at <a href="mailto:legal@talkiz.ai" class="text-primary">[legal@talkiz.ai]</a>, specifying the YouTube URL concerned and the reasons for the request.
+            Any content creator, rights holder, or third party wishing to report content or request the blocking of analysis of a YouTube URL on the Service may contact the Publisher at <a href="mailto:legal@talkiz.com" class="text-primary">legal@talkiz.com</a>, specifying the YouTube URL concerned and the reasons for the request.
           </p>
         </section>
 
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">5. Personal Data and Cookies</h2>
           <p class="mb-0">
-            Details regarding the collection, processing, and retention of personal data as well as strictly necessary cookies are set out in our <NuxtLink to="/confidentialite?lang=en" class="text-primary font-weight-medium">Privacy Policy</NuxtLink>. To exercise your GDPR rights, you may email us at <a href="mailto:privacy@talkiz.ai" class="text-primary">[privacy@talkiz.ai]</a> or delete your account directly from your personal space.
+            Details regarding the collection, processing, and retention of personal data as well as strictly necessary cookies are set out in our <NuxtLink to="/confidentialite?lang=en" class="text-primary font-weight-medium">Privacy Policy</NuxtLink>. To exercise your GDPR rights, you may email us at <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a> or delete your account directly from your personal space.
           </p>
         </section>
 
@@ -205,9 +205,9 @@
             In accordance with Articles L.612-1 et seq. of the French Consumer Code, any consumer User has the right to have free recourse to a consumer mediator in the event of a dispute not resolved amicably with the Publisher:
           </p>
           <ul class="legal-list mb-0">
-            <li><strong>Appointed mediator:</strong> [Name of approved mediator, e.g., CM2C]</li>
-            <li><strong>Address:</strong> [Mediator postal address]</li>
-            <li><strong>Website:</strong> [Mediator URL]</li>
+            <li><strong>Appointed mediator:</strong> CM2C</li>
+            <li><strong>Address:</strong> 49 rue de Ponthieu, 75008 Paris, France</li>
+            <li><strong>Website:</strong> <a href="https://cm2c.net" target="_blank" rel="noopener noreferrer" class="text-primary">https://cm2c.net</a></li>
           </ul>
         </section>
       </template>

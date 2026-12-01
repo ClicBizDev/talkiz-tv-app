@@ -67,9 +67,10 @@
           <ul class="legal-list mb-3">
             <li><strong>Société</strong> : Talkiz, SAS au capital de 20 000 €, immatriculée au RCS de Nanterre sous le numéro 109 416 396 00017, TVA intracommunautaire FR36109416396.</li>
             <li><strong>Siège social</strong> : 22 rue Emile Zola, 92130 ISSY-LES-MOULINEAUX, France.</li>
-            <li><strong>Directeur de la publication</strong> : Fredéric Néret.</li>
+            <li><strong>Directeur de la publication</strong> : Frédéric Néret.</li>
             <li><strong>Contact</strong> : <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a>.</li>
-            <li><strong>Hébergeur applicatif</strong> : OVHcloud (2 rue Kellermann, 59100 Roubaix, France) ; base de données hébergée par Supabase (Irlande, Union européenne).</li>
+            <li><strong>Hébergeur applicatif</strong> : OVHcloud : 2 rue Kellermann, 59100 Roubaix, France (Union Européenne).</li>
+            <li><strong>Hébergeur Base de données</strong> : Supabase :  (Irlande, région <code>eu-west-1</code>, Union européenne).</li>
           </ul>
           <div class="legal-callout">
             <strong>Mention de non-affiliation :</strong> Talkiz Video est un service indépendant. Il n’est ni affilié, ni sponsorisé, ni approuvé par YouTube ou Google LLC. YouTube est une marque déposée de Google LLC.
@@ -212,7 +213,8 @@
             <li><strong>Registered office</strong>: 22 rue Emile Zola, 92130 Issy-les-Moulineaux, France.</li>
             <li><strong>Publication Director</strong>: Frédéric Néret.</li>
             <li><strong>Contact</strong>: <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a>.</li>
-            <li><strong>Application host</strong>: OVHcloud (2 rue Kellermann, 59100 Roubaix, France); database hosted by Supabase (Singapore).</li>
+            <li><strong>Application host</strong>: OVHcloud: 2 rue Kellermann, 59100 Roubaix, France (Union Européenne).</li>
+          <li><strong>Database host</strong>: Supabase: Irlande, région <code>eu-west-1</code>, Union européenne).</li>
           </ul>
           <div class="legal-callout">
             <strong>Non-affiliation notice:</strong> Talkiz Video is an independent service. It is not affiliated with, sponsored by, or endorsed by YouTube or Google LLC. YouTube is a registered trademark of Google LLC.

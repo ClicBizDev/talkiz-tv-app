@@ -134,7 +134,7 @@
                 <tr>
                   <td><strong>Supabase</strong></td>
                   <td>Base de données PostgreSQL et authentification</td>
-                  <td>France  – <code>eu-west-3</code> (Union européenne)</td>
+                  <td>Irlande – <code>eu-west-1</code> (Union européenne)</td>
                 </tr>
                 <tr>
                   <td><strong>Google LLC</strong> (OAuth, Gemini API, Gemini Live, Gmail/SMTP)</td>
@@ -182,7 +182,7 @@
             Conformément au RGPD et à la loi Informatique et Libertés, vous disposez des droits d’accès, de rectification, d’effacement, de limitation, d’opposition et de portabilité de vos données, ainsi que du droit de définir des directives post-mortem.
           </p>
           <p class="mb-0">
-            Vous pouvez supprimer à tout moment une vidéo de votre bibliothèque ou supprimer intégralement votre compte et toutes les données associées directement depuis le panneau <strong>Mon compte</strong>, ou en écrivant à <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>. Vous disposez également du droit d’introduire une réclamation auprès de la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-primary">www.cnil.fr</a>).
+            Vous pouvez à tout moment supprimer une vidéo depuis votre espace <strong>Mes vidéos</strong>, ou supprimer intégralement votre compte et toutes les données associées directement depuis le panneau <strong>Mon compte</strong>. Pour exercer vos autres droits RGPD ou en cas d’impossibilité d’accéder à votre compte, vous pouvez écrire à <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>. Vous disposez également du droit d’introduire une réclamation auprès de la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-primary">www.cnil.fr</a>).
           </p>
         </section>
       </template>
@@ -268,12 +268,12 @@
                 <tr>
                   <td><strong>OVHcloud</strong></td>
                   <td>Application hosting (frontend &amp; backend)</td>
-                  <td>France (European Union)</td>
+                  <td>France – <code>SBG5</code> (European Union)</td>
                 </tr>
                 <tr>
                   <td><strong>Supabase</strong></td>
                   <td>PostgreSQL database and authentication</td>
-                  <td>Ireland – <code>eu-west-1</code> (European Union)</td>
+                  <td>Irlande – <code>eu-west-1</code> (European Union)</td>
                 </tr>
                 <tr>
                   <td><strong>Google LLC</strong> (OAuth, Gemini API, Gemini Live, Gmail/SMTP)</td>
@@ -321,7 +321,7 @@
             Under the GDPR and the French Data Protection Act, you have the right to access, rectify, erase, restrict, object to, and port your personal data, as well as the right to define post-mortem directives.
           </p>
           <p class="mb-0">
-            You may delete any video from your library at any time or permanently delete your entire account and all associated data directly from the <strong>My Account</strong> panel, or by writing to <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>. You also have the right to lodge a complaint with the French supervisory authority (CNIL – <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-primary">www.cnil.fr</a>).
+            You may delete any video at any time directly from your <strong>My Videos</strong> library, or permanently delete your entire account and all associated data from the <strong>My Account</strong> panel. To exercise your other GDPR rights, or if you are unable to access your account, you may contact us at <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>. You also have the right to lodge a complaint with the French supervisory authority (CNIL – <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-primary">www.cnil.fr</a>).
           </p>
         </section>
       </template>

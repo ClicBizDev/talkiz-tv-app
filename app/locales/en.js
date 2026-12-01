@@ -20,7 +20,7 @@ export default {
   },
 
   footer: {
-    copyright: '© 2026 Talkiz.ai',
+    copyright: '© 2026 Talkiz',
     terms: 'Terms',
     privacy: 'Privacy',
     legal: 'Legal Notice',

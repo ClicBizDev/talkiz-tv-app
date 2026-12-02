@@ -71,7 +71,7 @@
             <li><strong>Immatriculation :</strong> RCS Nanterre 109 416 396</li>
             <li><strong>Numéro de TVA intracommunautaire :</strong> FR36109416396</li>
             <li><strong>E-mail de contact :</strong> <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a></li>
-            <li><strong>Téléphone :</strong> +33 6 61 95 71 20</li>
+            <li><strong>Téléphone :</strong> +33 9 52 36 00 45</li>
             <li><strong>Directeur de la publication :</strong> Frédéric Néret</li>
           </ul>
         </section>

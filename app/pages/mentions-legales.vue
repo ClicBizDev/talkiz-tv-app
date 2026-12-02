@@ -119,14 +119,15 @@
 
         <section class="legal-section">
           <h2 class="text-h6 font-weight-bold mb-3">6. Médiation de la consommation</h2>
-          <p>
-            Conformément aux articles L.612-1 et suivants du Code de la consommation, tout utilisateur consommateur dispose du droit de recourir gratuitement à un médiateur de la consommation en cas de litige non résolu amiablement avec l’Éditeur :
+          <p class="mb-0">
+            Conformément aux dispositions du Code de la consommation concernant « le processus de médiation des litiges de la consommation », après nous avoir sollicités et à défaut de réponse vous satisfaisant, vous avez la possibilité de recourir gratuitement à une procédure de médiation de la consommation auprès de :<br />
+            <strong>CM2C</strong><br />
+            49 rue de Ponthieu<br />
+            75 008 PARIS<br />
+            Tel : 01 89 47 00 14<br />
+            Site internet : <a href="https://www.cm2c.net/declarer-un-litige.php" target="_blank" rel="noopener noreferrer" class="text-primary">https://www.cm2c.net/declarer-un-litige.php</a><br />
+            Mail : <a href="mailto:litiges@cm2c.net" class="text-primary">litiges@cm2c.net</a>
           </p>
-          <ul class="legal-list mb-0">
-            <li><strong>Médiateur désigné :</strong> CM2C</li>
-            <li><strong>Adresse :</strong> 49 rue de Ponthieu, 75008 Paris, France</li>
-            <li><strong>Site web :</strong> <a href="https://cm2c.net" target="_blank" rel="noopener noreferrer" class="text-primary">https://cm2c.net</a></li>
-          </ul>
         </section>
       </template>
 
@@ -153,7 +154,7 @@
             <li><strong>Registration:</strong> Trade &amp; Companies Register (RCS) of Nanterre 109 416 396</li>
             <li><strong>EU VAT number:</strong> FR36109416396</li>
             <li><strong>Contact email:</strong> <a href="mailto:contact@talkiz.com" class="text-primary">contact@talkiz.com</a></li>
-            <li><strong>Phone:</strong> +33 6 61 95 71 20</li>
+            <li><strong>Phone:</strong> +33 9 52 36 00 45</li>
             <li><strong>Publication Director:</strong> Frédéric Néret</li>
           </ul>
         </section>
@@ -201,14 +202,15 @@
 
         <section class="legal-section">
           <h2 class="text-h6 font-weight-bold mb-3">6. Consumer Mediation</h2>
-          <p>
-            In accordance with Articles L.612-1 et seq. of the French Consumer Code, any consumer User has the right to have free recourse to a consumer mediator in the event of a dispute not resolved amicably with the Publisher:
+          <p class="mb-0">
+            In accordance with the provisions of the French Consumer Code concerning "the mediation process for consumer disputes", after having contacted us and failing a satisfactory response, you have the option of resorting free of charge to a consumer mediation procedure with:<br />
+            <strong>CM2C</strong><br />
+            49 rue de Ponthieu<br />
+            75 008 PARIS<br />
+            Tel: 01 89 47 00 14<br />
+            Website: <a href="https://www.cm2c.net/declarer-un-litige.php" target="_blank" rel="noopener noreferrer" class="text-primary">https://www.cm2c.net/declarer-un-litige.php</a><br />
+            Email: <a href="mailto:litiges@cm2c.net" class="text-primary">litiges@cm2c.net</a>
           </p>
-          <ul class="legal-list mb-0">
-            <li><strong>Appointed mediator:</strong> CM2C</li>
-            <li><strong>Address:</strong> 49 rue de Ponthieu, 75008 Paris, France</li>
-            <li><strong>Website:</strong> <a href="https://cm2c.net" target="_blank" rel="noopener noreferrer" class="text-primary">https://cm2c.net</a></li>
-          </ul>
         </section>
       </template>
     </v-card>

@@ -184,7 +184,13 @@
           <h2 class="text-h6 font-weight-bold mb-3">Article 8 – Droit applicable, médiation et litiges</h2>
           <p>Les présentes CGU/CGV sont soumises au droit français.</p>
           <p>
-            Conformément aux articles L.612-1 et suivants du Code de la consommation, l’Utilisateur consommateur a le droit de recourir gratuitement à un médiateur de la consommation en vue de la résolution amiable d’un litige après réclamation écrite préalable auprès de l’Éditeur : CM2C - 49 Rue de Ponthieu, 75008 Paris.
+            Conformément aux dispositions du Code de la consommation concernant « le processus de médiation des litiges de la consommation », après nous avoir sollicités et à défaut de réponse vous satisfaisant, vous avez la possibilité de recourir gratuitement à une procédure de médiation de la consommation auprès de :<br />
+            <strong>CM2C</strong><br />
+            49 rue de Ponthieu<br />
+            75 008 PARIS<br />
+            Tel : 01 89 47 00 14<br />
+            Site internet : <a href="https://www.cm2c.net/declarer-un-litige.php" target="_blank" rel="noopener noreferrer" class="text-primary">https://www.cm2c.net/declarer-un-litige.php</a><br />
+            Mail : <a href="mailto:litiges@cm2c.net" class="text-primary">litiges@cm2c.net</a>
           </p>
           <p class="mb-0">
             À défaut d’accord amiable, les litiges avec un consommateur relèvent des juridictions compétentes en application du Code de procédure civile et du Code de la consommation ; les litiges avec un professionnel relèvent de la compétence exclusive du Tribunal de commerce de Nanterre.
@@ -328,7 +334,13 @@
           <h2 class="text-h6 font-weight-bold mb-3">Article 8 – Governing Law, Mediation, and Disputes</h2>
           <p>These Terms are governed by French law.</p>
           <p>
-            In accordance with Articles L.612-1 et seq. of the French Consumer Code, consumer Users have the right to use a consumer mediator free of charge to seek an amicable resolution of a dispute following a prior written complaint to the Publisher: CM2C - 49 Rue de Ponthieu, 75008 Paris.
+            In accordance with the provisions of the French Consumer Code concerning "the mediation process for consumer disputes", after having contacted us and failing a satisfactory response, you have the option of resorting free of charge to a consumer mediation procedure with:<br />
+            <strong>CM2C</strong><br />
+            49 rue de Ponthieu<br />
+            75 008 PARIS<br />
+            Tel: 01 89 47 00 14<br />
+            Website: <a href="https://www.cm2c.net/declarer-un-litige.php" target="_blank" rel="noopener noreferrer" class="text-primary">https://www.cm2c.net/declarer-un-litige.php</a><br />
+            Email: <a href="mailto:litiges@cm2c.net" class="text-primary">litiges@cm2c.net</a>
           </p>
           <p class="mb-0">
             Failing amicable settlement, disputes with a consumer shall fall under the jurisdiction of the competent courts pursuant to the French Code of Civil Procedure and Consumer Code; disputes with a business User shall fall under the exclusive jurisdiction of the Commercial Court of Nanterre.

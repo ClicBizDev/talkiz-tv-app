@@ -6,7 +6,7 @@
       height="64"
       style="background: rgba(255, 255, 255, 0.98) !important; backdrop-filter: blur(12px); border-bottom: 1px solid #e2e8f0;"
     >
-      <div class="header-inner d-flex justify-space-between align-center w-100 h-100 px-2 px-sm-4 ga-2 ga-md-4">
+      <div class="header-inner d-flex justify-space-between align-center w-100 h-100 px-4 px-sm-6 ga-2 ga-md-4">
         <!-- Left: Videos drawer toggle + Logo -->
         <div class="d-flex align-center ga-1 ga-sm-2 flex-shrink-0" style="min-width: 0;">
           <v-btn
@@ -33,27 +33,23 @@
 
           <NuxtLink
             to="/"
-            class="d-flex align-center text-decoration-none ml-1 brand-link"
+            class="d-flex align-center text-decoration-none brand-link"
+            :class="{ 'ml-1': authStore.isAuthenticated }"
             @click="goHome"
           >
-            <!-- Compact square icon on mobile when logged in -->
             <img
-              v-if="authStore.isAuthenticated"
-              src="/logo-talkiz-icon.svg?v=6"
+              src="/logo-talkiz-tv-icon.svg?v=1"
               alt="Talkiz.tv"
-              width="34"
-              height="34"
-              class="brand-icon d-inline-block d-sm-none flex-shrink-0"
-            />
-            <!-- Full crisp vector logo (Talkiz.tv) -->
-            <img
-              src="/logo-talkiz-tv.svg?v=1"
-              alt="Talkiz.tv"
-              width="158"
+              width="40"
               height="40"
-              class="brand-full-logo flex-shrink-0"
-              :class="{ 'd-none d-sm-inline-block': authStore.isAuthenticated }"
+              class="brand-icon flex-shrink-0"
             />
+            <span
+              class="brand-wordmark"
+              :class="{ 'd-none d-sm-inline': authStore.isAuthenticated }"
+            >
+              Talkiz<span class="brand-tld">.tv</span>
+            </span>
             <span class="brand-beta-badge">beta</span>
           </NuxtLink>
         </div>
@@ -377,16 +373,8 @@ onUnmounted(() => {
 .brand-icon {
   height: 34px;
   width: 34px;
-  background-color: #E51919;
-  border-radius: 0.65rem;
-  padding: 4px;
+  border-radius: 8.5px;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-  box-sizing: border-box;
-}
-
-.brand-full-logo {
-  height: 36px;
-  width: auto;
   display: block;
 }
 
@@ -405,13 +393,8 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-@media (min-width: 600px) {
-  .brand-full-logo {
-    height: 44px;
-  }
-}
-
 .brand-wordmark {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 1.5rem;
   line-height: 1.75rem;
   font-weight: 700;
@@ -579,13 +562,12 @@ onUnmounted(() => {
   .brand-icon {
     height: 2.5rem;
     width: 2.5rem;
-    border-radius: 0.75rem;
-    padding: 5px;
+    border-radius: 10px;
   }
 
   .brand-wordmark {
-    font-size: 2.25rem;
-    line-height: 2.5rem;
+    font-size: 1.875rem;
+    line-height: 2.25rem;
   }
 }
 </style>

@@ -117,6 +117,23 @@
       <p class="legal-note text-center mb-0" style="font-size: 0.7rem; opacity: 0.8;">
         {{ t('footer.disclaimer') }}
       </p>
+      <div class="d-flex justify-center">
+        <a
+          href="https://www.youtube.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Developed with YouTube"
+          style="display: inline-flex; background-color: #1c1e24;"
+        >
+          <img
+            src="/images/youtube/developed-with-youtube-sentence-case-light.png"
+            alt="Developed with YouTube"
+            width="230"
+            height="82"
+            style="height: 82px; width: auto; aspect-ratio: 700 / 250; display: block;"
+          />
+        </a>
+      </div>
     </div>
   </div>
 </template>

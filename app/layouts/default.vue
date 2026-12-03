@@ -221,10 +221,30 @@
         <slot />
       </div>
 
-      <!-- Legal Footer -->
-      <footer class="legal-footer px-4 py-2 text-center">
+      <!-- Legal Footer (solid #ffffff background required for YouTube branding compliance) -->
+      <footer class="legal-footer px-4 pt-1 pb-2 text-center">
+        <div class="d-flex justify-center">
+          <a
+            href="https://www.youtube.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="yt-developed-link"
+            aria-label="Developed with YouTube"
+          >
+            <img
+              src="/images/youtube/developed-with-youtube-sentence-case-dark.png"
+              alt="Developed with YouTube"
+              width="230"
+              height="82"
+              class="yt-developed-badge"
+            />
+          </a>
+        </div>
         <div class="d-flex flex-wrap justify-center align-center ga-2 text-caption" style="color: #64748b;">
-          <span>{{ t('footer.copyright') }}</span>
+          <span>
+            {{ t('footer.copyright') }}
+            <a href="https://talkiz.com" target="_blank" rel="noopener noreferrer" class="legal-link">Talkiz</a>
+          </span>
           <span class="d-none d-sm-inline">&bull;</span>
           <div class="d-flex flex-wrap justify-center align-center ga-3">
             <NuxtLink to="/cgu" class="legal-link">{{ t('footer.terms') }}</NuxtLink>
@@ -462,8 +482,28 @@ onUnmounted(() => {
 
 .legal-footer {
   border-top: 1px solid #e2e8f0;
-  background: #ffffff;
+  background-color: #ffffff;
   padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.yt-developed-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.yt-developed-link:hover {
+  opacity: 0.82;
+}
+
+.yt-developed-badge {
+  height: 82px;
+  width: auto;
+  aspect-ratio: 700 / 250;
+  display: block;
 }
 
 .legal-link {

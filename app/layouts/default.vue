@@ -40,15 +40,15 @@
             <img
               v-if="authStore.isAuthenticated"
               src="/logo-talkiz-icon.svg?v=6"
-              alt="Talkiz.yt"
+              alt="Talkiz.tv"
               width="34"
               height="34"
               class="brand-icon d-inline-block d-sm-none flex-shrink-0"
             />
-            <!-- Full crisp vector logo (Talkiz.yt) -->
+            <!-- Full crisp vector logo (Talkiz.tv) -->
             <img
-              src="/logo-talkiz-yt.svg?v=3"
-              alt="Talkiz.yt"
+              src="/logo-talkiz-tv.svg?v=1"
+              alt="Talkiz.tv"
               width="158"
               height="40"
               class="brand-full-logo flex-shrink-0"

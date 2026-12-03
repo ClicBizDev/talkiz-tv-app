@@ -1484,7 +1484,7 @@ const effectiveAdminLanguage = computed(() => {
 });
 
 const useTerraBackend = computed(() => {
-  // Talkiz.yt always uses the fast & cost-efficient gpt-5.6-luna backend
+  // Talkiz.tv always uses the fast & cost-efficient gpt-5.6-luna backend
   return false;
 });
 

@@ -54,7 +54,7 @@
           Conditions Générales d'Utilisation et de Vente (CGU / CGV)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service : Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Dernière mise à jour : 01/12/2026
+          Service : Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Dernière mise à jour : 01/12/2026
         </p>
 
         <v-divider class="mb-6" />
@@ -62,7 +62,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">Article 1 – Objet et mentions légales</h2>
           <p>
-            Les présentes Conditions Générales d’Utilisation et de Vente (ci-après les « CGU/CGV ») régissent l’accès et l’utilisation du service en ligne <strong>Talkiz Video</strong>, accessible à l’adresse <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (ci-après le « Service »), édité par :
+            Les présentes Conditions Générales d’Utilisation et de Vente (ci-après les « CGU/CGV ») régissent l’accès et l’utilisation du service en ligne <strong>Talkiz Video</strong>, accessible à l’adresse <a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a> (ci-après le « Service »), édité par :
           </p>
           <ul class="legal-list mb-3">
             <li><strong>Société</strong> : Talkiz, SAS au capital de 20 000 €, immatriculée au RCS de Nanterre sous le numéro 109 416 396 00017, TVA intracommunautaire FR36109416396.</li>
@@ -204,7 +204,7 @@
           Terms of Use and Sale
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service: Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Last updated: December 1, 2026
+          Service: Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Last updated: December 1, 2026
         </p>
 
         <v-divider class="mb-6" />
@@ -212,7 +212,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">Article 1 – Purpose and Legal Information</h2>
           <p>
-            These General Terms of Use and Sale (hereinafter the "Terms") govern access to and use of the online service <strong>Talkiz Video</strong>, accessible at <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> (hereinafter the "Service"), published by:
+            These General Terms of Use and Sale (hereinafter the "Terms") govern access to and use of the online service <strong>Talkiz Video</strong>, accessible at <a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a> (hereinafter the "Service"), published by:
           </p>
           <ul class="legal-list mb-3">
             <li><strong>Company</strong>: Talkiz, French SAS with share capital of €20 000, registered with the Trade and Companies Register of Nanterre under number 109 416 396 00017, EU VAT number FR36109416396.</li>

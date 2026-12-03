@@ -4,8 +4,8 @@
       <!-- Brand badge -->
       <div class="d-flex align-center justify-center ga-2 mb-5">
         <img
-          src="/logo-talkiz-yt.svg?v=3"
-          alt="Talkiz.yt"
+          src="/logo-talkiz-tv.svg?v=1"
+          alt="Talkiz.tv"
           width="181"
           height="46"
           style="height: 46px; width: auto; display: block;"
@@ -104,7 +104,7 @@
       </form>
       -->
 
-      <!-- Password mode toggle hidden (Talkiz.yt uses Google OAuth & Magic Link only) -->
+      <!-- Password mode toggle hidden (Talkiz.tv uses Google OAuth & Magic Link only) -->
 
       <!-- Legal footer -->
       <p class="legal-note text-center mt-6 mb-2">

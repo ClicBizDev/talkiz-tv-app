@@ -11,7 +11,7 @@ export default defineNuxtConfig({
     app: {
         head: {
             htmlAttrs: { lang: 'en' },
-            title: 'Talkiz.yt — Have a Voice Chat with Any YouTube Video',
+            title: 'Talkiz.tv — Have a Voice Chat with Any YouTube Video',
             meta: [
                 { charset: 'utf-8' },
                 { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1' },
@@ -19,24 +19,24 @@ export default defineNuxtConfig({
                 { name: 'theme-color', content: '#DCEBFE' },
                 // Open Graph (LinkedIn, Facebook, WhatsApp, Slack, Discord)
                 { property: 'og:type', content: 'website' },
-                { property: 'og:site_name', content: 'Talkiz.yt' },
-                { property: 'og:url', content: 'https://talkiz.yt' },
-                { property: 'og:title', content: 'Talkiz.yt — Have a Voice Chat with Any YouTube Video' },
+                { property: 'og:site_name', content: 'Talkiz.tv' },
+                { property: 'og:url', content: 'https://talkiz.tv' },
+                { property: 'og:title', content: 'Talkiz.tv — Have a Voice Chat with Any YouTube Video' },
                 { property: 'og:description', content: 'Paste any public YouTube link, ask questions out loud, and jump straight to the exact moment in the video. Free to start.' },
-                { property: 'og:image', content: 'https://talkiz.yt/og-talkiz-yt.png' },
+                { property: 'og:image', content: 'https://talkiz.tv/og-talkiz-tv.png' },
                 { property: 'og:image:width', content: '1200' },
                 { property: 'og:image:height', content: '630' },
-                { property: 'og:image:alt', content: 'Talkiz.yt — Have a voice chat with any YouTube video' },
+                { property: 'og:image:alt', content: 'Talkiz.tv — Have a voice chat with any YouTube video' },
                 // Twitter / X Card
                 { name: 'twitter:card', content: 'summary_large_image' },
-                { name: 'twitter:title', content: 'Talkiz.yt — Have a Voice Chat with Any YouTube Video' },
+                { name: 'twitter:title', content: 'Talkiz.tv — Have a Voice Chat with Any YouTube Video' },
                 { name: 'twitter:description', content: 'Paste any public YouTube link, ask questions out loud, and jump straight to the exact moment in the video.' },
-                { name: 'twitter:image', content: 'https://talkiz.yt/og-talkiz-yt.png' },
+                { name: 'twitter:image', content: 'https://talkiz.tv/og-talkiz-tv.png' },
             ],
             link: [
                 { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=6' },
-                { rel: 'apple-touch-icon', href: '/logo-talkiz-yt-square.png' },
-                { rel: 'canonical', href: 'https://talkiz.yt' },
+                { rel: 'apple-touch-icon', href: '/logo-talkiz-tv-square.png' },
+                { rel: 'canonical', href: 'https://talkiz.tv' },
             ]
         }
     },
@@ -65,7 +65,7 @@ export default defineNuxtConfig({
     runtimeConfig: {
         public: {
             API_URL: process.env.NUXT_PUBLIC_API_URL || 'http://localhost:3091/api',
-            SHARE_BASE_URL: process.env.NUXT_PUBLIC_SHARE_BASE_URL || 'https://talkiz.yt',
+            SHARE_BASE_URL: process.env.NUXT_PUBLIC_SHARE_BASE_URL || 'https://talkiz.tv',
             STRIPE_LINK_STANDARD: process.env.NUXT_PUBLIC_STRIPE_LINK_STANDARD || '',
             STRIPE_LINK_PACK_5H: process.env.NUXT_PUBLIC_STRIPE_LINK_PACK_5H || process.env.NUXT_PUBLIC_STRIPE_LINK_STARTER || '',
             STRIPE_LINK_PACK_10H: process.env.NUXT_PUBLIC_STRIPE_LINK_PACK_10H || process.env.NUXT_PUBLIC_STRIPE_LINK_PRO || '',

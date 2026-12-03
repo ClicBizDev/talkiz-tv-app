@@ -41,7 +41,7 @@ async function listVideos(clientUid) {
 }
 
 /**
- * Fetch the 10 most recent public YouTube videos analyzed on Talkiz.yt (public landing page)
+ * Fetch the 10 most recent public YouTube videos analyzed on Talkiz.tv (public landing page)
  */
 async function getRecentVideos(limit = 10) {
     try {

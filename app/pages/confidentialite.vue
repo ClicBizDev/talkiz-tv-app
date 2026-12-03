@@ -54,7 +54,7 @@
           Politique de Confidentialité (RGPD)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service : Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Dernière mise à jour : 01/12/2026
+          Service : Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Dernière mise à jour : 01/12/2026
         </p>
 
         <v-divider class="mb-6" />
@@ -62,7 +62,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">1. Responsable de traitement</h2>
           <p>
-            Le responsable du traitement des données personnelles collectées sur <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> est la société <strong>Talkiz SAS</strong>, domiciliée au 22 rue Emile Zola, 92130 ISSY-LES-MOULINEAUX, France.
+            Le responsable du traitement des données personnelles collectées sur <a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a> est la société <strong>Talkiz SAS</strong>, domiciliée au 22 rue Emile Zola, 92130 ISSY-LES-MOULINEAUX, France.
           </p>
           <p class="mb-0">
             Pour toute question relative à vos données personnelles ou pour exercer vos droits : <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>.
@@ -193,7 +193,7 @@
           Privacy Policy (GDPR)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service: Talkiz Video (<a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a>) &bull; Last updated: December 1, 2026
+          Service: Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Last updated: December 1, 2026
         </p>
 
         <v-divider class="mb-6" />
@@ -201,7 +201,7 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">1. Data Controller</h2>
           <p>
-            The data controller for personal data collected on <a href="https://talkiz.yt" class="text-primary">https://talkiz.yt</a> is <strong>Talkiz SAS</strong>, located at 22 rue Emile Zola, 92130 ISSY-LES-MOULINEAUX, France.
+            The data controller for personal data collected on <a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a> is <strong>Talkiz SAS</strong>, located at 22 rue Emile Zola, 92130 ISSY-LES-MOULINEAUX, France.
           </p>
           <p class="mb-0">
             For any questions regarding your personal data or to exercise your rights: <a href="mailto:privacy@talkiz.com" class="text-primary">privacy@talkiz.com</a>.

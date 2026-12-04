@@ -66,6 +66,7 @@ export default defineNuxtConfig({
         public: {
             API_URL: process.env.NUXT_PUBLIC_API_URL || 'http://localhost:3091/api',
             SHARE_BASE_URL: process.env.NUXT_PUBLIC_SHARE_BASE_URL || 'https://talkiz.tv',
+            GOOGLE_CLIENT_ID: process.env.NUXT_PUBLIC_GOOGLE_CLIENT_ID || '988269406868-6badi1h6s7la5k8bje0mtkefkvs8peu6.apps.googleusercontent.com',
             STRIPE_LINK_STANDARD: process.env.NUXT_PUBLIC_STRIPE_LINK_STANDARD || '',
             STRIPE_LINK_PACK_5H: process.env.NUXT_PUBLIC_STRIPE_LINK_PACK_5H || process.env.NUXT_PUBLIC_STRIPE_LINK_STARTER || '',
             STRIPE_LINK_PACK_10H: process.env.NUXT_PUBLIC_STRIPE_LINK_PACK_10H || process.env.NUXT_PUBLIC_STRIPE_LINK_PRO || '',

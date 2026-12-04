@@ -542,15 +542,13 @@ const clearInput = () => {
   infoMsg.value = ''
 }
 
+const { startGoogleSignIn } = useGoogleDirectAuth()
+
 const triggerGoogleSignIn = async () => {
   if (signingInGuest.value) return
   signingInGuest.value = true
   try {
-    const redirectTo = `${window.location.origin}/auth/callback`
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo },
-    })
+    const { error } = await startGoogleSignIn()
     if (error) {
       signingInGuest.value = false
       navigateTo('/login')

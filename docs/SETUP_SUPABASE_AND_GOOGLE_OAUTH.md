@@ -92,33 +92,44 @@ Sur ton serveur Ubuntu OVH :
 
 ---
 
-## Partie 2 : Configuration Google OAuth (Connexion avec Google)
+## Partie 2 : Configuration Google OAuth directe sur `talkiz.tv` (sans `supabase.co`)
 
 ### Étape 1 — Google Cloud Console
-1. Ouvre [Google Cloud Console](https://console.cloud.google.com/) → sélectionne ou crée un projet **Talkiz Video**.
+1. Ouvre [Google Cloud Console](https://console.cloud.google.com/) → sélectionne ton projet **Talkiz.tv**.
 2. Va dans **APIs & Services → OAuth consent screen** :
    - Type : **External**
-   - App name : `Talkiz Video`
-   - Authorized domains : `talkiz.ai`, `supabase.co`
-3. Va dans **APIs & Services → Credentials → + Create Credentials → OAuth client ID** :
+   - **App name** : `Talkiz.tv` *(doit correspondre exactement à l'en-tête du site)*
+   - **Application home page** : `https://talkiz.tv`
+   - **Application privacy policy link** : `https://talkiz.tv/confidentialite`
+   - **Application terms of service link** : `https://talkiz.tv/cgu`
+   - **Authorized domains** : **`talkiz.tv`** uniquement *(retire `supabase.co` !)*
+3. Va dans **APIs & Services → Credentials → OAuth client ID** :
    - Application type : **Web application**
-   - Name : `Talkiz Video Web`
+   - Name : `Talkiz.tv Web`
    - **Authorized JavaScript origins** :
-     - `https://video.talkiz.ai`
+     - `https://talkiz.tv`
      - `http://localhost:3006`
    - **Authorized redirect URIs** :
-     - `https://<NEW_REF>.supabase.co/auth/v1/callback` *(ou `https://ddpgkgvzxajkhgkccklo.supabase.co/auth/v1/callback` si tu actives Google dès maintenant sur la base actuelle)*
-4. Copie le **Client ID** et le **Client Secret**.
+     - `https://talkiz.tv/auth/callback`
+     - `http://localhost:3006/auth/callback`
+4. Copie le **Client ID** (`xxx.apps.googleusercontent.com`) et le **Client Secret**.
 
-### Étape 2 — Supabase Dashboard
+### Étape 2 — Variables d'environnement `.env` (`front/talkiz-tv-app` & `/home/talkiz/.env.video`)
+Ajoute ton Client ID public Google dans le `.env` du frontend :
+```env
+NUXT_PUBLIC_GOOGLE_CLIENT_ID=123456789-xxx.apps.googleusercontent.com
+```
+
+### Étape 3 — Supabase Dashboard
 1. Va dans **Authentication → Providers → Google** :
    - Active **Enable Sign in with Google**
-   - Colle le **Client ID** et le **Client Secret** → **Save**.
+   - Colle le **même Client ID** (`xxx.apps.googleusercontent.com`) dans **Client IDs** (et le **Client Secret**) → **Save**.
+   *(N'active PAS "Skip nonce check" : le composable `useGoogleDirectAuth.js` calcule déjà le nonce SHA-256 officiel attendu par Supabase).*
 2. Va dans **Authentication → URL Configuration** :
-   - **Site URL** : `https://video.talkiz.ai`
-   - **Redirect URLs** (ajoute les deux) :
-     - `https://video.talkiz.ai/auth/callback`
+   - **Site URL** : `https://talkiz.tv`
+   - **Redirect URLs** :
+     - `https://talkiz.tv/auth/callback`
      - `http://localhost:3006/auth/callback`
    - Clique sur **Save**.
 
-C'est tout ! Le bouton **Continuer avec Google** dans `login.vue` est déjà câblé sur `/auth/callback` et fonctionnera immédiatement.
+C'est tout ! Les utilisateurs verront désormais uniquement **`talkiz.tv`** sur l'écran Google, et tu pourras valider `talkiz.tv` dans **Google Search Console** pour faire vérifier ton logo gratuitement.

@@ -45,7 +45,7 @@
 
       <div class="d-flex align-center ga-2 mb-2">
         <v-icon color="primary">mdi-shield-lock-outline</v-icon>
-        <span class="text-overline font-weight-bold text-primary">Talkiz Video</span>
+        <span class="text-overline font-weight-bold text-primary">Talkiz.tv</span>
       </div>
 
       <!-- ======================== FRENCH VERSION ======================== -->
@@ -54,7 +54,7 @@
           Politique de Confidentialité (RGPD)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service : Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Dernière mise à jour : 01/12/2026
+          Application : <strong>Talkiz.tv</strong> — Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Dernière mise à jour : 03/12/2026
         </p>
 
         <v-divider class="mb-6" />
@@ -172,12 +172,22 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">5. Cookies et traceurs</h2>
           <p class="mb-0">
-            Talkiz Video utilise exclusivement des cookies strictement nécessaires au fonctionnement technique du Service (maintien de la session d’authentification Supabase/OAuth et sécurisation du paiement Stripe). Conformément aux lignes directrices de la CNIL, ces traceurs techniques sont dispensés de recueil de consentement. Aucun cookie publicitaire ou de suivi analytique tiers n’est déposé sur votre terminal.
+            Talkiz.tv utilise exclusivement des cookies strictement nécessaires au fonctionnement technique du Service (maintien de la session d’authentification Supabase/OAuth et sécurisation du paiement Stripe). Conformément aux lignes directrices de la CNIL, ces traceurs techniques sont dispensés de recueil de consentement. Aucun cookie publicitaire ou de suivi analytique tiers n’est déposé sur votre terminal.
+          </p>
+        </section>
+
+        <section class="legal-section mb-7">
+          <h2 class="text-h6 font-weight-bold mb-3">6. Conformité aux règles Google OAuth et YouTube API Services</h2>
+          <p>
+            L’application <strong>Talkiz.tv</strong> utilise les <strong>YouTube API Services</strong> pour afficher et analyser les métadonnées publiques des vidéos YouTube soumises par l’Utilisateur. En utilisant Talkiz.tv, vous reconnaissez que le traitement des données par Google dans ce cadre est régi par les <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="text-primary">Règles de confidentialité de Google</a>.
+          </p>
+          <p class="mb-0">
+            L’utilisation et le transfert par <strong>Talkiz.tv</strong> à toute autre application des informations reçues des API Google respectent strictement la <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" class="text-primary">Politique relative aux données utilisateur des services d’API Google (Google API Services User Data Policy)</a>, y compris les exigences d’utilisation limitée (<em>Limited Use requirements</em>). Les données issues de Google OAuth (adresse e-mail, nom et photo de profil) sont utilisées exclusivement pour l’authentification et la gestion du compte sur Talkiz.tv ; elles ne sont jamais vendues, utilisées à des fins publicitaires, ni employées pour l’entraînement de modèles d’intelligence artificielle.
           </p>
         </section>
 
         <section class="legal-section">
-          <h2 class="text-h6 font-weight-bold mb-3">6. Vos droits et suppression de compte</h2>
+          <h2 class="text-h6 font-weight-bold mb-3">7. Vos droits et suppression de compte</h2>
           <p>
             Conformément au RGPD et à la loi Informatique et Libertés, vous disposez des droits d’accès, de rectification, d’effacement, de limitation, d’opposition et de portabilité de vos données, ainsi que du droit de définir des directives post-mortem.
           </p>
@@ -193,7 +203,7 @@
           Privacy Policy (GDPR)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Service: Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Last updated: December 1, 2026
+          Application: <strong>Talkiz.tv</strong> — Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Last updated: December 3, 2026
         </p>
 
         <v-divider class="mb-6" />
@@ -311,12 +321,22 @@
         <section class="legal-section mb-7">
           <h2 class="text-h6 font-weight-bold mb-3">5. Cookies and Trackers</h2>
           <p class="mb-0">
-            Talkiz Video exclusively uses technical storage/cookies strictly necessary for the operation of the Service (maintaining the Supabase/OAuth authentication session and securing Stripe payments). In accordance with CNIL guidelines, these strictly necessary technical mechanisms are exempt from prior consent. No third-party advertising or analytics tracking cookies are placed on your device.
+            Talkiz.tv exclusively uses technical storage/cookies strictly necessary for the operation of the Service (maintaining the Supabase/OAuth authentication session and securing Stripe payments). In accordance with CNIL guidelines, these strictly necessary technical mechanisms are exempt from prior consent. No third-party advertising or analytics tracking cookies are placed on your device.
+          </p>
+        </section>
+
+        <section class="legal-section mb-7">
+          <h2 class="text-h6 font-weight-bold mb-3">6. Google API Services &amp; YouTube API Compliance</h2>
+          <p>
+            <strong>Talkiz.tv</strong> uses <strong>YouTube API Services</strong> to display and analyze public metadata of YouTube videos submitted by the User. By using Talkiz.tv, you acknowledge that Google’s processing of data in this context is governed by the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="text-primary">Google Privacy Policy</a>.
+          </p>
+          <p class="mb-0">
+            <strong>Talkiz.tv</strong>’s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" class="text-primary">Google API Services User Data Policy</a>, including the Limited Use requirements. Data obtained via Google OAuth (email address, full name, and profile picture) is used solely for user authentication and account management within Talkiz.tv; it is never sold, used for advertising, or transferred to train artificial intelligence models.
           </p>
         </section>
 
         <section class="legal-section">
-          <h2 class="text-h6 font-weight-bold mb-3">6. Your Rights and Account Deletion</h2>
+          <h2 class="text-h6 font-weight-bold mb-3">7. Your Rights and Account Deletion</h2>
           <p>
             Under the GDPR and the French Data Protection Act, you have the right to access, rectify, erase, restrict, object to, and port your personal data, as well as the right to define post-mortem directives.
           </p>
@@ -334,8 +354,8 @@ const { isFrench, switchToFrench, switchToEnglish } = useLegalLang()
 
 useHead(() => ({
   title: isFrench.value
-    ? 'Politique de confidentialité (RGPD) — Talkiz Video'
-    : 'Privacy Policy (GDPR) — Talkiz Video',
+    ? 'Politique de confidentialité (RGPD) — Talkiz.tv'
+    : 'Privacy Policy (GDPR) — Talkiz.tv',
 }))
 
 const router = useRouter()

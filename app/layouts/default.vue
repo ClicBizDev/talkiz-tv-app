@@ -267,6 +267,7 @@ import AccountDialog from '../components/video/AccountDialog.vue'
 const supabase = useSupabaseClient()
 const authStore = useAuthStore()
 const videosStore = useVideosStore()
+const { startGoogleSignIn } = useGoogleDirectAuth()
 const { t } = useI18n()
 
 const showAccountDialog = ref(false)
@@ -276,11 +277,7 @@ const signInWithGoogleHeader = async () => {
   if (signingInGoogle.value) return
   signingInGoogle.value = true
   try {
-    const redirectTo = `${window.location.origin}/auth/callback`
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo },
-    })
+    const { error } = await startGoogleSignIn()
     if (error) {
       signingInGoogle.value = false
       navigateTo('/login')

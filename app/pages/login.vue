@@ -148,6 +148,7 @@ definePageMeta({
 
 const supabase = useSupabaseClient()
 const authStore = useAuthStore()
+const { startGoogleSignIn } = useGoogleDirectAuth()
 const { t } = useI18n()
 
 const email = ref('')
@@ -178,11 +179,7 @@ const loginWithGoogle = async () => {
   errorMsg.value = ''
   loadingGoogle.value = true
   try {
-    const redirectTo = `${window.location.origin}/auth/callback`
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo },
-    })
+    const { error } = await startGoogleSignIn()
     if (error) {
       errorMsg.value = error.message
       loadingGoogle.value = false
@@ -284,24 +281,27 @@ const loginWithEmail = async () => {
   color: #9ca3af;
 }
 
+/* Official Google Identity Dark Theme Sign-In button palette (#131314 / #8E918F / #E3E3E3) */
 .oauth-btn {
   width: 100%;
-  height: 46px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #2f323b;
-  color: #ffffff;
-  font-size: 0.95rem;
-  font-weight: 600;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid #8e918f;
+  background: #131314;
+  color: #e3e3e3;
+  font-family: 'Roboto', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.18s ease, transform 0.12s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .oauth-btn:hover:not(:disabled) {
-  background: #3a3e49;
+  background: #1f2022;
+  border-color: #a8abaa;
 }
 
 .oauth-btn:disabled {

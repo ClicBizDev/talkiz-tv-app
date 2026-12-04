@@ -15,6 +15,7 @@ definePageMeta({
 
 const supabase = useSupabaseClient()
 const authStore = useAuthStore()
+const { consumeGoogleHashToken } = useGoogleDirectAuth()
 const { t } = useI18n()
 const statusText = ref(t('callback.finalizing'))
 
@@ -38,6 +39,19 @@ const completeLogin = async (session) => {
 
 onMounted(async () => {
   try {
+    // 0. Direct Google OIDC flow (#id_token=... -> signInWithIdToken without supabase.co redirect)
+    const directResult = await consumeGoogleHashToken()
+    if (directResult.handled) {
+      if (directResult.session) {
+        await completeLogin(directResult.session)
+        return
+      }
+      console.error('[Auth Callback] Direct Google ID token error:', directResult.error)
+      statusText.value = t('callback.failed')
+      setTimeout(() => navigateTo('/login'), 1000)
+      return
+    }
+
     // 1. Listen for @nuxtjs/supabase's automatic PKCE code exchange
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {

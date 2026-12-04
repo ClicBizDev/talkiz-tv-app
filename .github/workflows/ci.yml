@@ -43,7 +43,7 @@ jobs:
 
             # Installation des dépendances & compilation
             npm install
-            npm run build
+            NUXT_PUBLIC_GTAG_ID="G-4GHX1T5V5P" npm run build
 
             # Restaurer les anciens assets _nuxt sans écraser les nouveaux
             cp -rn /tmp/talkiz_video_nuxt_prev/* .output/public/_nuxt/ 2>/dev/null || true

@@ -206,6 +206,7 @@
             :autoStartAgent="autoStartAgent"
             @auto-started="autoStartAgent = false"
             @conversation-ended="onConversationEnded"
+            @close-video="videosStore.clearActiveVideo()"
           >
             <template #sidebar>
               <div class="my-videos-sidebar rounded-xl pa-3">

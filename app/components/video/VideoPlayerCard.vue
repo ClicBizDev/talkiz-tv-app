@@ -148,24 +148,6 @@
             </span>
           </div>
           <div class="d-flex align-center ga-1 flex-shrink-0">
-            <v-tooltip :text="isTvConnected ? `Connecté à la TV (${tvRoomCode})` : 'Diffuser sur un écran TV (/tv)'" location="top">
-              <template #activator="{ props: tooltipProps }">
-                <v-btn
-                  v-bind="tooltipProps"
-                  variant="tonal"
-                  color="primary"
-                  rounded="pill"
-                  size="small"
-                  class="text-none font-weight-bold px-3"
-                  aria-label="Diffuser sur TV"
-                  @click="openTvDialog()"
-                >
-                  <v-icon start size="17">{{ isTvConnected ? 'mdi-cast-connected' : 'mdi-cast' }}</v-icon>
-                  <span>{{ isTvConnected ? `TV · ${tvRoomCode}` : 'TV' }}</span>
-                </v-btn>
-              </template>
-            </v-tooltip>
-
             <v-tooltip :text="t('player.watchOnYoutube')" location="top">
               <template #activator="{ props: tooltipProps }">
                 <v-btn
@@ -180,6 +162,22 @@
                   :aria-label="t('player.watchOnYoutube')"
                 >
                   <v-icon size="20">mdi-open-in-new</v-icon>
+                </v-btn>
+              </template>
+            </v-tooltip>
+
+            <v-tooltip text="Fermer la vidéo (retour à l'accueil)" location="top">
+              <template #activator="{ props: tooltipProps }">
+                <v-btn
+                  v-bind="tooltipProps"
+                  icon
+                  size="small"
+                  variant="tonal"
+                  color="grey-darken-2"
+                  aria-label="Fermer la vidéo"
+                  @click="emit('close-video')"
+                >
+                  <v-icon size="20">mdi-close</v-icon>
                 </v-btn>
               </template>
             </v-tooltip>
@@ -346,7 +344,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['conversation-ended', 'auto-started'])
+const emit = defineEmits(['conversation-ended', 'auto-started', 'close-video'])
 const { t } = useI18n()
 const supabase = useSupabaseClient()
 
@@ -354,7 +352,6 @@ const {
   tvRoomCode,
   isTvConnected,
   tvPlaybackState,
-  openTvDialog,
   onTvStateMessage,
   sendTvCommand,
   disconnectRemote,

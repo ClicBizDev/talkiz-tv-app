@@ -162,7 +162,6 @@
           <span v-if="step.status === 'correct'">🟢</span>
           <span v-else-if="step.status === 'partial'">🟡</span>
           <span v-else-if="step.status === 'wrong'">🔴</span>
-          <span v-else-if="step.status === 'answered'" class="quiz-dot-answered">✓</span>
           <span v-else class="quiz-dot-num">{{ i + 1 }}</span>
         </div>
       </div>
@@ -258,9 +257,9 @@
       </button>
     </div>
 
-    <!-- Clickable YouTube Moment Buttons (shown during conversation) -->
+    <!-- Clickable YouTube Moment Buttons (shown during conversation, hidden during Quiz) -->
     <div
-      v-if="hasSessionStarted && timestampActions.length > 0 && !quizResult"
+      v-if="hasSessionStarted && timestampActions.length > 0 && !quizActive && !quizResult"
       class="timestamp-actions-box"
       @click.stop
     >
@@ -481,6 +480,7 @@ let idleSilenceTimer = null
 let agentTurnInProgress = false
 let userSpokeSinceLastTurn = false
 let lastUserSpeechAtMs = 0
+let suppressPostToolAudioUntilTurnComplete = false
 
 const IDLE_AUTO_PAUSE_MS = 20000 // Auto-pause after 20s of silence to stop billing/streaming
 
@@ -732,7 +732,7 @@ QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
 - Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
   1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
   2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak.
-  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4 — simply validate/correct the user's spoken answer warmly in 1 brief sentence and ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
+  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
   4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) FIRST (BEFORE speaking your congratulations or score) with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser), then warmly announce their score and level ONCE in 2 short sentences and NEVER repeat the summary.`
 
   if (useRag.value) {
@@ -881,7 +881,7 @@ const stopScheduledAudio = () => {
 }
 
 const enqueuePcm24kAudio = (base64Data) => {
-  if (isPaused.value || isMuted.value) return
+  if (isPaused.value || isMuted.value || suppressPostToolAudioUntilTurnComplete) return
   clearSpeakingEndTimer()
   clearThinkingWatchdog()
   clearIdleSilenceTimer()
@@ -1140,6 +1140,9 @@ const handleToolCall = async (toolCall) => {
             }
           }
         }
+        if (currentAiTranscript.trim().length > 15) {
+          suppressPostToolAudioUntilTurnComplete = true
+        }
         result = {
           status: 'displayed',
           count: timestampActions.value.length,
@@ -1196,6 +1199,9 @@ const handleToolCall = async (toolCall) => {
           const alreadySpokeSummary =
             currentAiTranscript.trim().length > 20 ||
             /\b(score|%|f[ée]licitations|congratulations|termin[ée]|completed)\b/i.test(currentAiTranscript)
+          if (alreadySpokeSummary) {
+            suppressPostToolAudioUntilTurnComplete = true
+          }
           const tier = getMasteryTier(computedScore, isFr.value)
           saveQuizScore(props.projectUid, computedScore)
           quizResult.value = {
@@ -1251,18 +1257,15 @@ const inferQuizStepStatus = (userText = '', aiText = '') => {
   if (/\b(je (ne )?sais pas|aucune id[ée]e|je passe|pas d['’]id[ée]e|don'?t know|no idea|pass)\b/i.test(userText)) {
     return 'wrong'
   }
-  const reaction = String(aiText || '').trim().slice(0, 140)
-  if (!reaction) return 'answered'
-  if (/\b(presque|en partie|partiellement|pas tout [àa] fait|un peu|partially|almost|close|half)\b/i.test(reaction)) {
+  const reaction = String(aiText || '').trim().slice(0, 180)
+  if (!reaction) return 'correct'
+  if (/\b(presque|en partie|partiellement|moiti[ée]|pas loin|manque|partially|almost|close|half)\b/i.test(reaction)) {
     return 'partial'
   }
-  if (/\b(ce n['’]est pas|non\b|faux|incorrect|dommage|malheureusement|pas exactement|en fait|en r[ée]alit[ée]|la bonne r[ée]ponse|not quite|wrong|actually|unfortunately)\b/i.test(reaction)) {
+  if (/\b(ce n['’]est pas|non\b|faux|incorrect|dommage|malheureusement|pas exactement|pas tout [àa] fait|en fait|en r[ée]alit[ée]|la bonne r[ée]ponse|plut[ôo]t|erreur|rat[ée]|not quite|wrong|actually|unfortunately|instead)\b/i.test(reaction)) {
     return 'wrong'
   }
-  if (/\b(exact|correct|bravo|parfait|tr[èe]s bien|tout [àa] fait|c['’]est (bien )?[çc]a|bonne r[ée]ponse|bien jou[ée]|excellent|spot on|great|right|well done|yes)\b/i.test(reaction)) {
-    return 'correct'
-  }
-  return 'answered'
+  return 'correct'
 }
 
 const handleServerMessage = async (rawData) => {
@@ -1335,6 +1338,7 @@ const handleServerMessage = async (rawData) => {
 
   if (sc.interrupted) {
     devLog('⚡ Agent INTERRUPTED by user/audio')
+    suppressPostToolAudioUntilTurnComplete = false
     stopScheduledAudio()
     speakerState.value = 'listening'
     return
@@ -1343,7 +1347,7 @@ const handleServerMessage = async (rawData) => {
   if (sc.inputTranscription?.text) {
     currentUserTranscript += sc.inputTranscription.text
   }
-  if (sc.outputTranscription?.text) {
+  if (sc.outputTranscription?.text && !suppressPostToolAudioUntilTurnComplete) {
     currentAiTranscript += sc.outputTranscription.text
     if (props.hasEmbeddedYoutubePlayer) {
       const detected = extractTimestampsFromText(currentAiTranscript)
@@ -1369,6 +1373,7 @@ const handleServerMessage = async (rawData) => {
   if (sc.turnComplete) {
     agentTurnInProgress = false
     userSpokeSinceLastTurn = false
+    suppressPostToolAudioUntilTurnComplete = false
     const lastUserText = currentUserTranscript.trim()
     const lastAiText = currentAiTranscript.trim()
     if (lastUserText) {
@@ -1454,6 +1459,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
     pendingSeekFallbackTimer = null
   }
   userSpokeSinceLastTurn = false
+  suppressPostToolAudioUntilTurnComplete = false
   isSearchingWeb.value = false
   pendingInitialQuestion = initialQuestion
   bannerState.value = 'connecting'
@@ -1574,6 +1580,7 @@ const cleanupAndPersist = async () => {
   isPaused.value = false
   quizActive.value = false
   quizAnsweredCount.value = 0
+  suppressPostToolAudioUntilTurnComplete = false
 
   // Flush any in-progress partial transcripts
   if (currentUserTranscript.trim()) {
@@ -1672,6 +1679,7 @@ const startQuizSession = () => {
   quizResult.value = null
   quizSteps.value = createEmptyQuizSteps()
   quizAnsweredCount.value = 0
+  timestampActions.value = []
   quizActive.value = true
   const prompt = isFr.value ? QUIZ_START_PROMPT_FR : QUIZ_START_PROMPT_EN
   if (bannerState.value === 'initial') {

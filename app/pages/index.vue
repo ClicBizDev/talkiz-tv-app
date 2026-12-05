@@ -513,6 +513,9 @@ const getVideoThumbnail = (v) => {
 
 const selectUserVideo = async (v) => {
   if (!v?.proj_uid) return
+  clearInfoTimer()
+  infoMsg.value = ''
+  errorMsg.value = ''
   autoStartAgent.value = false
   await videosStore.selectVideo(v.proj_uid)
 }
@@ -520,7 +523,7 @@ const selectUserVideo = async (v) => {
 const selectSuggestionAsUser = (vid) => {
   if (!vid?.youtubeUrl) return
   youtubeUrl.value = vid.youtubeUrl
-  handleAddVideo()
+  handleAddVideo({ silentIfExisting: true })
 }
 const errorMsg = ref('')
 const infoMsg = ref('')
@@ -532,12 +535,32 @@ const processingSubDetail = ref('')
 const elapsedSec = ref(0)
 
 let elapsedTimer = null
+let infoAutoClearTimer = null
 let isUnmounted = false
 let activeTaskId = null
 let activeProjUid = null
 let cancelledByUser = false
 
+const clearInfoTimer = () => {
+  if (infoAutoClearTimer) {
+    clearTimeout(infoAutoClearTimer)
+    infoAutoClearTimer = null
+  }
+}
+
+const showTemporaryInfo = (msg, durationMs = 4000) => {
+  clearInfoTimer()
+  infoMsg.value = msg
+  infoAutoClearTimer = setTimeout(() => {
+    infoAutoClearTimer = null
+    if (!isUnmounted) {
+      infoMsg.value = ''
+    }
+  }, durationMs)
+}
+
 const stopTimers = () => {
+  clearInfoTimer()
   if (elapsedTimer) {
     clearInterval(elapsedTimer)
     elapsedTimer = null
@@ -703,8 +726,9 @@ const handleCancelAnalysis = async () => {
   }
 }
 
-const handleAddVideo = async () => {
+const handleAddVideo = async ({ silentIfExisting = false } = {}) => {
   if (processing.value) return
+  clearInfoTimer()
   errorMsg.value = ''
   infoMsg.value = ''
   cancelledByUser = false
@@ -744,7 +768,9 @@ const handleAddVideo = async () => {
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(PENDING_URL_KEY)
       }
-      infoMsg.value = t('home.alreadyExists')
+      if (!silentIfExisting) {
+        showTemporaryInfo(t('home.alreadyExists'), 4000)
+      }
       youtubeUrl.value = ''
       autoStartAgent.value = true
       await videosStore.selectVideo(existing.proj_uid)

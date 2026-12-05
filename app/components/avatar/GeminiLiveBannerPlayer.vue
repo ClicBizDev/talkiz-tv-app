@@ -730,13 +730,13 @@ VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
 - Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
   1. Act as a warm, encouraging coach (not a strict examiner). Ask 5 progressive open-ended spoken questions ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis). NEVER ask multiple questions at once; wait for the user's spoken answer after each question.
-  2. Immediately after the user answers each question (1 to 5), ALWAYS call record_quiz_answer(questionNumber, result, topic, timestampSeconds) BEFORE asking the next question:
+  2. Immediately after the user answers each question (1 to 5), ALWAYS call record_quiz_answer(questionNumber, result, topic, timestampSeconds) AT MOST ONCE per question, BEFORE speaking your feedback and the next question. NEVER call record_quiz_answer twice for the same question, and NEVER repeat any feedback or question you have already spoken:
      - result = "correct" (1 pt) if accurate in their own words.
      - result = "partial" (0.5 pt) if incomplete or answered after a video hint.
      - result = "wrong" (0 pt) if incorrect or if the user says "I don't know / pass".
      - timestampSeconds = the exact development timestamp in seconds in the video where that point is explained (NEVER the intro teaser).
   3. VIDEO HINT JOKER: If the user hesitates or asks for a hint ("indice" / "hint"), DO NOT reveal the answer! Instead, call seek_youtube_video(seconds, label) to show the relevant passage and encourage them to listen and try answering once they pause the video.
-  4. Immediately after recording the 5th answer (questionNumber = 5), call finish_quiz(scorePercent, feedbackSummary) and warmly congratulate or encourage the user in 2 short sentences.`
+  4. Immediately after recording the 5th answer (questionNumber = 5), call finish_quiz(scorePercent, feedbackSummary) AT MOST ONCE, warmly congratulate or encourage the user in 2 short sentences, and NEVER repeat the score announcement.`
 
   if (useRag.value) {
     prompt += `
@@ -1158,55 +1158,78 @@ const handleToolCall = async (toolCall) => {
         quizActive.value = true
         quizResult.value = null
         const qIdx = Math.max(0, Math.min(4, (Math.round(Number(args.questionNumber)) || 1) - 1))
-        const status = ['correct', 'partial', 'wrong'].includes(args.result) ? args.result : 'wrong'
-        const sec = args.timestampSeconds !== undefined ? Math.max(0, Math.floor(Number(args.timestampSeconds) || 0)) : null
-        const updated = [...quizSteps.value]
-        updated[qIdx] = {
-          status,
-          topic: String(args.topic || '').trim(),
-          seconds: sec,
+        const alreadyRecorded = quizSteps.value[qIdx]?.status !== 'pending'
+        const alreadySpokeThisTurn = currentAiTranscript.trim().length > 15
+        if (!alreadyRecorded) {
+          const status = ['correct', 'partial', 'wrong'].includes(args.result) ? args.result : 'wrong'
+          const sec = args.timestampSeconds !== undefined ? Math.max(0, Math.floor(Number(args.timestampSeconds) || 0)) : null
+          const updated = [...quizSteps.value]
+          updated[qIdx] = {
+            status,
+            topic: String(args.topic || '').trim(),
+            seconds: sec,
+          }
+          quizSteps.value = updated
         }
-        quizSteps.value = updated
-        result = {
-          status: 'recorded',
-          questionNumber: qIdx + 1,
-          note: qIdx < 4
-            ? `Give brief warm feedback on Question ${qIdx + 1} and immediately ask Question ${qIdx + 2}.`
-            : 'All 5 questions answered! Now call finish_quiz immediately.',
+
+        if (alreadyRecorded || alreadySpokeThisTurn) {
+          result = {
+            status: 'recorded',
+            questionNumber: qIdx + 1,
+            note: qIdx === 4 && !quizResult.value
+              ? 'Saved silently. Now call finish_quiz without repeating previous feedback.'
+              : 'Saved silently. You ALREADY spoke your feedback/question to the user — DO NOT speak again, DO NOT repeat anything, and wait silently for the user to answer.',
+          }
+        } else {
+          result = {
+            status: 'recorded',
+            questionNumber: qIdx + 1,
+            nextQuestion: qIdx < 4 ? qIdx + 2 : null,
+            note: qIdx < 4
+              ? 'Saved. Briefly acknowledge and ask the next question ONCE, then stop and wait for the user.'
+              : 'All 5 answers recorded. Call finish_quiz now.',
+          }
         }
       } else if (fnName === 'finish_quiz') {
-        const answeredSteps = quizSteps.value.filter((s) => s.status !== 'pending')
-        let computedScore = Math.max(0, Math.min(100, Math.round(Number(args.scorePercent) || 0)))
-        if (answeredSteps.length > 0) {
-          const pts = quizSteps.value.reduce((acc, s) => {
-            if (s.status === 'correct') return acc + 1
-            if (s.status === 'partial') return acc + 0.5
-            return acc
-          }, 0)
-          computedScore = Math.round((pts / 5) * 100)
-        }
-        const missedMoments = quizSteps.value
-          .filter((s) => (s.status === 'wrong' || s.status === 'partial') && s.seconds !== null && s.topic)
-          .map((s) => ({
-            seconds: s.seconds,
-            label: s.topic,
-          }))
+        if (quizResult.value) {
+          result = {
+            status: 'already_completed',
+            note: 'Result card is already displayed. Do NOT speak again or repeat your summary.',
+          }
+        } else {
+          const answeredSteps = quizSteps.value.filter((s) => s.status !== 'pending')
+          let computedScore = Math.max(0, Math.min(100, Math.round(Number(args.scorePercent) || 0)))
+          if (answeredSteps.length > 0) {
+            const pts = quizSteps.value.reduce((acc, s) => {
+              if (s.status === 'correct') return acc + 1
+              if (s.status === 'partial') return acc + 0.5
+              return acc
+            }, 0)
+            computedScore = Math.round((pts / 5) * 100)
+          }
+          const missedMoments = quizSteps.value
+            .filter((s) => (s.status === 'wrong' || s.status === 'partial') && s.seconds !== null && s.topic)
+            .map((s) => ({
+              seconds: s.seconds,
+              label: s.topic,
+            }))
 
-        const tier = getMasteryTier(computedScore, isFr.value)
-        saveQuizScore(props.projectUid, computedScore)
-        quizResult.value = {
-          score: computedScore,
-          tier,
-          feedback: String(args.feedbackSummary || '').trim(),
-          missedMoments,
-        }
-        quizActive.value = false
-        result = {
-          status: 'quiz_completed',
-          scorePercent: computedScore,
-          level: tier.label,
-          recommendedAction: tier.action,
-          note: 'The visual Mastery Score Card is now displayed on screen. Announce the score and level warmly in 2 short sentences without reading raw URLs.',
+          const tier = getMasteryTier(computedScore, isFr.value)
+          saveQuizScore(props.projectUid, computedScore)
+          quizResult.value = {
+            score: computedScore,
+            tier,
+            feedback: String(args.feedbackSummary || '').trim(),
+            missedMoments,
+          }
+          quizActive.value = false
+          result = {
+            status: 'quiz_completed',
+            scorePercent: computedScore,
+            level: tier.label,
+            recommendedAction: tier.action,
+            note: 'The visual Mastery Score Card is now displayed on screen. Announce the score and level warmly in 2 short sentences without reading raw URLs.',
+          }
         }
       } else if (fnName === 'end_conversation') {
         scheduleCloseAfterSpeech()

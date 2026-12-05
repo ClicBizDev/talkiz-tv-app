@@ -17,8 +17,85 @@
         }"
       >
         <div style="position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;">
+          <!-- Remote Control Mode when connected to TV screen (/tv) -->
+          <div
+            v-if="isTvConnected"
+            style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden;"
+          >
+            <img
+              :src="youtubeThumbnailUrl"
+              :alt="videoTitle"
+              style="width: 100%; height: 100%; object-fit: cover; filter: brightness(0.32) blur(2px); transform: scale(1.04);"
+            />
+            <div
+              class="d-flex flex-column align-center justify-center text-center pa-3 pa-sm-5"
+              style="position: absolute; inset: 0; color: white; gap: 12px;"
+            >
+              <div
+                class="d-inline-flex align-center ga-2 px-3 py-1 rounded-pill"
+                style="background: rgba(33, 150, 243, 0.28); border: 1px solid rgba(96, 165, 250, 0.55); font-size: 0.78rem; font-weight: 700;"
+              >
+                <v-icon size="16" color="#93c5fd">mdi-cast-connected</v-icon>
+                <span>📺 Diffusé sur la TV · Code {{ tvRoomCode }}</span>
+              </div>
+
+              <div class="text-caption" style="color: rgba(255,255,255,0.85);">
+                {{ tvPlaybackState === 'playing' ? '▶️ Lecture en cours sur votre TV' : '⏸️ En pause sur votre TV' }}
+              </div>
+
+              <div class="d-flex align-center justify-center ga-3">
+                <v-btn
+                  icon
+                  size="large"
+                  variant="tonal"
+                  color="white"
+                  title="Reculer de 10s"
+                  @click="sendTvSeekRelative(-10)"
+                >
+                  <v-icon size="24">mdi-rewind-10</v-icon>
+                </v-btn>
+
+                <v-btn
+                  icon
+                  size="x-large"
+                  color="primary"
+                  variant="flat"
+                  elevation="3"
+                  style="background-color: #2196F3 !important;"
+                  :title="tvPlaybackState === 'playing' ? 'Mettre en pause sur la TV' : 'Lire sur la TV'"
+                  @click="toggleTvPlayPause"
+                >
+                  <v-icon size="30" color="white">{{ tvPlaybackState === 'playing' ? 'mdi-pause' : 'mdi-play' }}</v-icon>
+                </v-btn>
+
+                <v-btn
+                  icon
+                  size="large"
+                  variant="tonal"
+                  color="white"
+                  title="Avancer de 10s"
+                  @click="sendTvSeekRelative(10)"
+                >
+                  <v-icon size="24">mdi-fast-forward-10</v-icon>
+                </v-btn>
+              </div>
+
+              <v-btn
+                size="x-small"
+                variant="outlined"
+                color="white"
+                rounded="pill"
+                class="text-none px-3 mt-1"
+                @click="handleDisconnectTv"
+              >
+                <v-icon start size="14">mdi-cast-off</v-icon>
+                Déconnecter la TV
+              </v-btn>
+            </div>
+          </div>
+
           <iframe
-            v-if="!embedBlocked"
+            v-else-if="!embedBlocked"
             ref="youtubeIframe"
             :key="youtubeVideoId"
             :src="youtubeEmbedUrl"
@@ -70,7 +147,23 @@
               {{ videoTitle }}
             </span>
           </div>
-          <div class="d-flex align-center flex-shrink-0">
+          <div class="d-flex align-center ga-1 flex-shrink-0">
+            <v-tooltip :text="isTvConnected ? `Connecté à la TV (${tvRoomCode})` : 'Diffuser sur un écran TV (/tv)'" location="top">
+              <template #activator="{ props: tooltipProps }">
+                <v-btn
+                  v-bind="tooltipProps"
+                  icon
+                  size="small"
+                  :variant="isTvConnected ? 'tonal' : 'text'"
+                  :color="isTvConnected ? 'primary' : 'grey-darken-1'"
+                  aria-label="Diffuser sur TV"
+                  @click="openTvDialog"
+                >
+                  <v-icon size="20">{{ isTvConnected ? 'mdi-cast-connected' : 'mdi-cast' }}</v-icon>
+                </v-btn>
+              </template>
+            </v-tooltip>
+
             <v-tooltip :text="t('player.watchOnYoutube')" location="top">
               <template #activator="{ props: tooltipProps }">
                 <v-btn
@@ -225,6 +318,90 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <!-- Second Screen / TV Pairing Dialog -->
+    <v-dialog v-model="showTvDialog" max-width="440" width="calc(100% - 24px)">
+      <v-card rounded="xl" class="pa-4">
+        <v-card-title class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold px-1 pb-2">
+          <v-avatar size="34" color="#eff6ff">
+            <v-icon size="20" color="#2196F3">mdi-television</v-icon>
+          </v-avatar>
+          <span>Mode TV / Second Écran</span>
+        </v-card-title>
+
+        <v-card-text class="px-1 pt-2 pb-3 text-body-2 text-grey-darken-2" style="line-height: 1.5;">
+          <template v-if="isTvConnected">
+            <v-alert type="success" variant="tonal" density="compact" class="mb-3">
+              Connecté à l’écran TV (Code <strong>{{ tvRoomCode }}</strong>). Votre téléphone pilote la lecture et l’assistant vocal reste ici.
+            </v-alert>
+          </template>
+          <template v-else>
+            <p class="mb-3">
+              Ouvrez <strong>{{ tvPageUrlDisplay }}</strong> sur votre TV ou ordinateur, puis saisissez le code à 4 caractères affiché à l’écran :
+            </p>
+            <v-text-field
+              v-model="tvCodeInput"
+              label="Code TV (ex: A7K2)"
+              placeholder="A7K2"
+              maxlength="4"
+              variant="outlined"
+              density="comfortable"
+              hide-details
+              class="mb-3 text-uppercase"
+              @update:model-value="tvCodeInput = normalizeTvCode($event)"
+              @keyup.enter="submitTvCode"
+            />
+            <v-alert v-if="tvError" type="error" variant="tonal" density="compact" class="mb-3">
+              {{ tvError }}
+            </v-alert>
+          </template>
+        </v-card-text>
+
+        <v-card-actions class="d-flex flex-wrap justify-space-between ga-2 px-1 pt-1">
+          <v-btn
+            variant="text"
+            color="primary"
+            size="small"
+            class="text-none"
+            href="/tv"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <v-icon start size="16">mdi-open-in-new</v-icon>
+            Ouvrir l'écran TV (/tv)
+          </v-btn>
+
+          <div class="d-flex align-center ga-2">
+            <v-btn variant="text" color="grey-darken-1" class="text-none" @click="showTvDialog = false">
+              Fermer
+            </v-btn>
+            <v-btn
+              v-if="isTvConnected"
+              color="error"
+              variant="tonal"
+              rounded="pill"
+              class="text-none font-weight-bold px-4"
+              @click="handleDisconnectTv"
+            >
+              Déconnecter
+            </v-btn>
+            <v-btn
+              v-else
+              color="primary"
+              variant="flat"
+              rounded="pill"
+              class="text-white text-none font-weight-bold px-5"
+              style="background-color: #2196F3 !important;"
+              :loading="tvConnecting"
+              :disabled="tvCodeInput.length !== 4 || tvConnecting"
+              @click="submitTvCode"
+            >
+              Connecter la TV
+            </v-btn>
+          </div>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -234,6 +411,7 @@ import RealtimeBannerPlayer from '../avatar/RealtimeBannerPlayer.vue'
 import LiveBannerPlayer from '../avatar/LiveBannerPlayer.vue'
 import GeminiLiveBannerPlayer from '../avatar/GeminiLiveBannerPlayer.vue'
 import videoService from '../../services/video.service.js'
+import { useTvRemote } from '../../composables/useTvRemote.js'
 
 const props = defineProps({
   project: {
@@ -252,6 +430,57 @@ const props = defineProps({
 
 const emit = defineEmits(['conversation-ended', 'auto-started'])
 const { t } = useI18n()
+const supabase = useSupabaseClient()
+
+const {
+  tvRoomCode,
+  isTvConnected,
+  tvConnecting,
+  tvPlaybackState,
+  tvError,
+  normalizeTvCode,
+  onTvStateMessage,
+  sendTvCommand,
+  connectRemoteToTv,
+  disconnectRemote,
+} = useTvRemote()
+
+const showTvDialog = ref(false)
+const tvCodeInput = ref('')
+const tvPageUrlDisplay = computed(() =>
+  typeof window !== 'undefined' ? `${window.location.host}/tv` : 'talkiz.tv/tv'
+)
+
+const openTvDialog = () => {
+  tvCodeInput.value = tvRoomCode.value || ''
+  showTvDialog.value = true
+}
+
+const submitTvCode = async () => {
+  if (tvCodeInput.value.length !== 4) return
+  await connectRemoteToTv(supabase, tvCodeInput.value)
+}
+
+const handleDisconnectTv = async () => {
+  await disconnectRemote(supabase)
+  showTvDialog.value = false
+}
+
+const toggleTvPlayPause = () => {
+  if (!isTvConnected.value) return
+  programmaticYoutubeActionUntil = Date.now() + 1500
+  if (tvPlaybackState.value === 'playing') {
+    sendTvCommand({ type: 'PAUSE' })
+  } else {
+    sendTvCommand({ type: 'PLAY' })
+  }
+}
+
+const sendTvSeekRelative = (delta) => {
+  if (!isTvConnected.value) return
+  programmaticYoutubeActionUntil = Date.now() + 1500
+  sendTvCommand({ type: 'SEEK_RELATIVE', delta })
+}
 
 const agentPlayer = ref(null)
 const youtubeIframe = ref(null)
@@ -448,7 +677,11 @@ const pauseYoutubeVideo = () => {
   clearYoutubeUserPauseTimer()
   programmaticYoutubeActionUntil = Date.now() + 1500
   isYoutubeCurrentlyPlaying = false
-  sendYoutubeCommand('pauseVideo', [])
+  if (isTvConnected.value) {
+    sendTvCommand({ type: 'PAUSE' })
+  } else {
+    sendYoutubeCommand('pauseVideo', [])
+  }
   if (agentPlayer.value && typeof agentPlayer.value.setExternalMediaPlaying === 'function') {
     agentPlayer.value.setExternalMediaPlaying(false)
   }
@@ -459,8 +692,8 @@ const seekYoutubeVideo = (seconds) => {
   clearYoutubeUserPauseTimer()
   programmaticYoutubeActionUntil = Date.now() + 1500
   const sec = Math.max(0, Math.floor(Number(seconds) || 0))
-  // On mobile / narrow screens, scroll smoothly to the top so the full YouTube player is visible
-  if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+  // On mobile / narrow screens, scroll smoothly to the top only when watching locally (keep Agent/Quiz visible in TV mode)
+  if (!isTvConnected.value && typeof window !== 'undefined' && window.innerWidth < 1024) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   if (agentPlayer.value) {
@@ -473,16 +706,26 @@ const seekYoutubeVideo = (seconds) => {
       agentPlayer.value.setExternalMediaPlaying(true)
     }
   }
-  onYoutubeIframeLoad()
-  sendYoutubeCommand('seekTo', [sec, true])
-  sendYoutubeCommand('playVideo', [])
+  if (isTvConnected.value) {
+    sendTvCommand({ type: 'SEEK', seconds: sec, autoplay: true })
+  } else {
+    onYoutubeIframeLoad()
+    sendYoutubeCommand('seekTo', [sec, true])
+    sendYoutubeCommand('playVideo', [])
+  }
 }
 
 const handleConversationStarted = () => {
   pauseYoutubeVideo()
+  if (isTvConnected.value) {
+    sendTvCommand({ type: 'AGENT_STATUS', status: 'listening' })
+  }
 }
 
 const handleConversationEnded = () => {
+  if (isTvConnected.value) {
+    sendTvCommand({ type: 'AGENT_STATUS', status: '' })
+  }
   setTimeout(() => {
     emit('conversation-ended')
   }, 1500)
@@ -518,15 +761,77 @@ watch(() => props.autoStartAgent, (val) => {
   if (val) triggerAutoStartIfRequested()
 })
 
+watch([youtubeVideoId, isTvConnected], ([vid, connected]) => {
+  if (connected && vid) {
+    sendTvCommand({
+      type: 'LOAD_VIDEO',
+      videoId: vid,
+      title: videoTitle.value || 'YouTube Video',
+    })
+  }
+}, { immediate: true })
+
+watch(isTvConnected, (connected) => {
+  if (connected) {
+    showTvDialog.value = false
+  }
+})
+
+let unsubscribeTvState = null
+
 onMounted(() => {
   loadMicConsent()
   window.addEventListener('message', handleYoutubeMessage)
+  unsubscribeTvState = onTvStateMessage((payload) => {
+    if (!isTvConnected.value) return
+    if (payload.state === 'playing') {
+      clearYoutubeUserPauseTimer()
+      isYoutubeCurrentlyPlaying = true
+      if (agentPlayer.value) {
+        if (typeof agentPlayer.value.setExternalMediaPlaying === 'function') {
+          agentPlayer.value.setExternalMediaPlaying(true)
+        }
+        if (agentPlayer.value.bannerState === 'conversation' && !agentPlayer.value.isPaused) {
+          if (typeof agentPlayer.value.pauseAgent === 'function') {
+            agentPlayer.value.pauseAgent()
+          } else if (typeof agentPlayer.value.togglePause === 'function') {
+            agentPlayer.value.togglePause()
+          }
+        }
+      }
+    } else if (payload.state === 'paused' || payload.state === 'ended') {
+      if (agentPlayer.value && typeof agentPlayer.value.setExternalMediaPlaying === 'function') {
+        agentPlayer.value.setExternalMediaPlaying(false)
+      }
+      if (isYoutubeCurrentlyPlaying && Date.now() > programmaticYoutubeActionUntil) {
+        clearYoutubeUserPauseTimer()
+        const delayMs = payload.state === 'ended' ? 150 : 700
+        youtubeUserPauseTimer = setTimeout(() => {
+          youtubeUserPauseTimer = null
+          isYoutubeCurrentlyPlaying = false
+          if (
+            agentPlayer.value &&
+            agentPlayer.value.bannerState === 'conversation' &&
+            typeof agentPlayer.value.onExternalMediaStoppedByUser === 'function'
+          ) {
+            agentPlayer.value.onExternalMediaStoppedByUser()
+          }
+        }, delayMs)
+      } else {
+        isYoutubeCurrentlyPlaying = false
+      }
+    }
+  })
   triggerAutoStartIfRequested()
 })
 
 onBeforeUnmount(() => {
   clearYoutubeUserPauseTimer()
   window.removeEventListener('message', handleYoutubeMessage)
+  if (unsubscribeTvState) {
+    unsubscribeTvState()
+    unsubscribeTvState = null
+  }
 })
 </script>
 

@@ -1,5 +1,27 @@
 <template>
   <div class="d-flex flex-column align-center px-3 py-4 px-sm-5 py-sm-6" style="min-height: calc(100vh - 64px);">
+    <!-- Compact Second Screen / TV Connected Banner (when browsing videos) -->
+    <div
+      v-if="!initializingAuth && isTvConnected && !videosStore.activeVideo"
+      class="w-100 d-flex flex-wrap align-center justify-space-between ga-2 px-4 py-2 mb-4 rounded-xl"
+      style="max-width: 1180px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;"
+    >
+      <div class="d-flex align-center ga-2 text-body-2 font-weight-medium">
+        <v-icon size="18" color="primary">mdi-cast-connected</v-icon>
+        <span>📺 Mode TV actif (Code <strong>{{ tvRoomCode }}</strong>) — Choisissez une vidéo ci-dessous pour la diffuser sur la TV</span>
+      </div>
+      <v-btn
+        size="x-small"
+        variant="tonal"
+        color="primary"
+        rounded="pill"
+        class="text-none font-weight-bold"
+        @click="disconnectRemote(supabase)"
+      >
+        Déconnecter
+      </v-btn>
+    </div>
+
     <!-- Initializing session check -->
     <div v-if="initializingAuth" class="d-flex align-center justify-center mt-16">
       <v-progress-circular indeterminate color="#2196F3" size="40" width="4" />
@@ -445,6 +467,7 @@ import { useVideosStore } from '../../stores/videos'
 import videoService from '../services/video.service.js'
 import VideoPlayerCard from '../components/video/VideoPlayerCard.vue'
 import { useQuizMastery } from '../composables/useQuizMastery.js'
+import { useTvRemote } from '../composables/useTvRemote.js'
 
 const PENDING_URL_KEY = 'talkiz_pending_youtube_url'
 
@@ -452,6 +475,7 @@ const supabase = useSupabaseClient()
 const authStore = useAuthStore()
 const videosStore = useVideosStore()
 const { getProjectMastery } = useQuizMastery()
+const { tvRoomCode, isTvConnected, normalizeTvCode, getSavedTvCode, connectRemoteToTv, disconnectRemote } = useTvRemote()
 const { t } = useI18n()
 
 const initializingAuth = ref(true)
@@ -852,6 +876,22 @@ watch(
 
 onMounted(async () => {
   let pendingAutoScanUrl = ''
+  // Check for Second Screen / TV pairing code in URL (?tv=XXXX) or sessionStorage
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search)
+    const urlTvCode = normalizeTvCode(params.get('tv') || '')
+    const savedTvCode = urlTvCode || getSavedTvCode()
+    if (urlTvCode) {
+      params.delete('tv')
+      const cleanSearch = params.toString()
+      const cleanUrl = window.location.pathname + (cleanSearch ? `?${cleanSearch}` : '') + window.location.hash
+      window.history.replaceState(null, '', cleanUrl)
+    }
+    if (savedTvCode.length === 4) {
+      connectRemoteToTv(supabase, savedTvCode)
+    }
+  }
+
   // Load 10 community suggestions for both guests and authenticated users
   videosStore.fetchRecentVideos(10)
 

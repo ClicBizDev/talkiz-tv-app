@@ -733,7 +733,7 @@ QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
   1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
   2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak.
   3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4 — simply validate/correct the user's spoken answer warmly in 1 brief sentence and ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
-  4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) ONCE with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser), then warmly announce their score and level ONCE in 2 short sentences.`
+  4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) FIRST (BEFORE speaking your congratulations or score) with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser), then warmly announce their score and level ONCE in 2 short sentences and NEVER repeat the summary.`
 
   if (useRag.value) {
     prompt += `
@@ -1193,6 +1193,9 @@ const handleToolCall = async (toolCall) => {
               label: s.topic,
             }))
 
+          const alreadySpokeSummary =
+            currentAiTranscript.trim().length > 20 ||
+            /\b(score|%|f[ée]licitations|congratulations|termin[ée]|completed)\b/i.test(currentAiTranscript)
           const tier = getMasteryTier(computedScore, isFr.value)
           saveQuizScore(props.projectUid, computedScore)
           quizResult.value = {
@@ -1207,7 +1210,9 @@ const handleToolCall = async (toolCall) => {
             scorePercent: computedScore,
             level: tier.label,
             recommendedAction: tier.action,
-            note: 'The visual Mastery Score Card is now displayed on screen. Announce the score and level warmly in 2 short sentences without reading raw URLs.',
+            note: alreadySpokeSummary
+              ? 'The visual Mastery Score Card is now displayed. You ALREADY announced the score and summary — DO NOT repeat it! Reply at most with 2 words (e.g. "À toi !") or nothing.'
+              : 'The visual Mastery Score Card is now displayed on screen. Announce the score and level warmly ONCE in 2 short sentences without reading raw URLs.',
           }
         }
       } else if (fnName === 'end_conversation') {
@@ -1240,6 +1245,24 @@ const sendTextTurn = (text) => {
       turnComplete: true,
     },
   }))
+}
+
+const inferQuizStepStatus = (userText = '', aiText = '') => {
+  if (/\b(je (ne )?sais pas|aucune id[ée]e|je passe|pas d['’]id[ée]e|don'?t know|no idea|pass)\b/i.test(userText)) {
+    return 'wrong'
+  }
+  const reaction = String(aiText || '').trim().slice(0, 140)
+  if (!reaction) return 'answered'
+  if (/\b(presque|en partie|partiellement|pas tout [àa] fait|un peu|partially|almost|close|half)\b/i.test(reaction)) {
+    return 'partial'
+  }
+  if (/\b(ce n['’]est pas|non\b|faux|incorrect|dommage|malheureusement|pas exactement|en fait|en r[ée]alit[ée]|la bonne r[ée]ponse|not quite|wrong|actually|unfortunately)\b/i.test(reaction)) {
+    return 'wrong'
+  }
+  if (/\b(exact|correct|bravo|parfait|tr[èe]s bien|tout [àa] fait|c['’]est (bien )?[çc]a|bonne r[ée]ponse|bien jou[ée]|excellent|spot on|great|right|well done|yes)\b/i.test(reaction)) {
+    return 'correct'
+  }
+  return 'answered'
 }
 
 const handleServerMessage = async (rawData) => {
@@ -1356,7 +1379,7 @@ const handleServerMessage = async (rawData) => {
         const idx = quizAnsweredCount.value
         const updated = [...quizSteps.value]
         if (updated[idx] && updated[idx].status === 'pending') {
-          updated[idx] = { ...updated[idx], status: 'answered' }
+          updated[idx] = { ...updated[idx], status: inferQuizStepStatus(lastUserText, lastAiText) }
           quizSteps.value = updated
         }
         quizAnsweredCount.value = idx + 1

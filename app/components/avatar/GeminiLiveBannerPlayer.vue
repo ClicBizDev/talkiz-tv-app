@@ -731,7 +731,7 @@ VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
 - Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
   1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
-  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak.
+  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question.
   3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
   4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) FIRST (BEFORE speaking your congratulations or score) with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser), then warmly announce their score and level ONCE in 2 short sentences and NEVER repeat the summary.`
 
@@ -1268,6 +1268,17 @@ const inferQuizStepStatus = (userText = '', aiText = '') => {
   return 'correct'
 }
 
+const isQuizClarificationTurn = (userText = '', aiText = '') => {
+  if (/\b(tu disais quoi|r[ée]p[èe]te|r[ée]p[ée]ter|comment\s*\?|pardon|quoi\s*\?|quel(le)?\s+(pays|question|vid[ée]o|sujet)|repeat|what did you say|say that again|come again)(?!\w)/i.test(userText)) {
+    return true
+  }
+  const cleanAi = String(aiText || '').trim()
+  if (cleanAi.length < 35 && !/\b(bravo|exact|correct|presque|non|faux|dommage|score|question\s+[2-5])\b/i.test(cleanAi)) {
+    return true
+  }
+  return false
+}
+
 const handleServerMessage = async (rawData) => {
   let text = ''
   try {
@@ -1380,7 +1391,7 @@ const handleServerMessage = async (rawData) => {
       devLog('🧑 USER:', lastUserText)
       transcriptEntries.push({ role: 'user', content: lastUserText })
       currentUserTranscript = ''
-      if (quizActive.value && quizAnsweredCount.value < 5) {
+      if (quizActive.value && quizAnsweredCount.value < 5 && !isQuizClarificationTurn(lastUserText, lastAiText)) {
         const idx = quizAnsweredCount.value
         const updated = [...quizSteps.value]
         if (updated[idx] && updated[idx].status === 'pending') {
@@ -1513,6 +1524,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
     }
 
     ws.onclose = (evt) => {
+      devLog('🔌 WebSocket closed', { code: evt?.code, reason: evt?.reason || '' })
       // If Gemini rejected the requested voice (or setup) before setupComplete, auto-retry once with safe fallback voice "Aoede"
       if (!setupCompleted && !retriedWithFallbackVoice && voiceToUse !== 'Aoede') {
         console.warn(`[GeminiLive] Setup closed before ready with voice "${voiceToUse}" (code=${evt?.code}, reason="${evt?.reason || ''}"). Retrying with fallback voice "Aoede"...`)

@@ -261,8 +261,11 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useVideosStore } from '../../stores/videos'
 import { setAccessToken } from '../services/api.js'
+import videoService from '../services/video.service.js'
 import VideosDrawer from '../components/video/VideosDrawer.vue'
 import AccountDialog from '../components/video/AccountDialog.vue'
+
+const PENDING_URL_KEY = 'talkiz_pending_youtube_url'
 
 const supabase = useSupabaseClient()
 const authStore = useAuthStore()
@@ -275,6 +278,16 @@ const signingInGoogle = ref(false)
 
 const signInWithGoogleHeader = async () => {
   if (signingInGoogle.value) return
+  // Preserve any YouTube URL already pasted in the top bar before redirecting to Google OAuth
+  let typedUrl = (videosStore.youtubeUrlInput || '').trim()
+  if (typedUrl && typeof localStorage !== 'undefined') {
+    if (!typedUrl.startsWith('http://') && !typedUrl.startsWith('https://')) {
+      typedUrl = 'https://' + typedUrl
+    }
+    if (videoService.isValidYoutubeUrl(typedUrl)) {
+      localStorage.setItem(PENDING_URL_KEY, typedUrl)
+    }
+  }
   signingInGoogle.value = true
   try {
     const { error } = await startGoogleSignIn()

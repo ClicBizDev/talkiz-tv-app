@@ -84,7 +84,14 @@
         </v-list-item-title>
 
         <template #append>
-          <div class="d-flex align-center">
+          <div class="d-flex align-center ga-1">
+            <span
+              v-if="getProjectMastery(video.proj_uid)"
+              style="padding: 1px 6px; border-radius: 999px; color: #fff; font-size: 0.68rem; font-weight: 700; white-space: nowrap;"
+              :style="{ backgroundColor: getProjectMastery(video.proj_uid).bestTier.pillBg }"
+            >
+              {{ getProjectMastery(video.proj_uid).bestTier.icon }} {{ getProjectMastery(video.proj_uid).bestScore }}%
+            </span>
             <v-btn
               icon
               size="x-small"
@@ -125,12 +132,14 @@ import { ref, computed } from 'vue'
 import { useDisplay } from 'vuetify'
 import { useVideosStore } from '../../../stores/videos'
 import { useAuthStore } from '../../../stores/auth'
+import { useQuizMastery } from '../../composables/useQuizMastery.js'
 
 const { xs } = useDisplay()
 const drawerWidth = computed(() => (xs.value ? 300 : 340))
 
 const videosStore = useVideosStore()
 const authStore = useAuthStore()
+const { getProjectMastery } = useQuizMastery()
 const route = useRoute()
 const { t } = useI18n()
 

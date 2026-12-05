@@ -226,6 +226,14 @@
                       >
                         <v-icon size="15" color="white">mdi-delete-outline</v-icon>
                       </button>
+                      <span
+                        v-if="getProjectMastery(v.proj_uid)"
+                        class="mastery-thumb-badge"
+                        :style="{ backgroundColor: getProjectMastery(v.proj_uid).bestTier.pillBg }"
+                        :title="getProjectMastery(v.proj_uid).bestTier.label"
+                      >
+                        {{ getProjectMastery(v.proj_uid).bestTier.icon }} {{ getProjectMastery(v.proj_uid).bestScore }}%
+                      </span>
                     </div>
                     <div class="sidebar-video-title">
                       {{ v.proj_youtube_title || v.proj_name || 'YouTube Video' }}
@@ -330,6 +338,14 @@
                   >
                     <v-icon size="16" color="white">mdi-delete-outline</v-icon>
                   </button>
+                  <span
+                    v-if="getProjectMastery(v.proj_uid)"
+                    class="mastery-thumb-badge"
+                    :style="{ backgroundColor: getProjectMastery(v.proj_uid).bestTier.pillBg }"
+                    :title="getProjectMastery(v.proj_uid).bestTier.label"
+                  >
+                    {{ getProjectMastery(v.proj_uid).bestTier.icon }} {{ getProjectMastery(v.proj_uid).bestScore }}%
+                  </span>
                 </div>
                 <div class="pa-3 d-flex flex-column flex-grow-1 justify-space-between">
                   <div class="recent-video-title font-weight-semibold">
@@ -428,12 +444,14 @@ import { useAuthStore } from '../../stores/auth'
 import { useVideosStore } from '../../stores/videos'
 import videoService from '../services/video.service.js'
 import VideoPlayerCard from '../components/video/VideoPlayerCard.vue'
+import { useQuizMastery } from '../composables/useQuizMastery.js'
 
 const PENDING_URL_KEY = 'talkiz_pending_youtube_url'
 
 const supabase = useSupabaseClient()
 const authStore = useAuthStore()
 const videosStore = useVideosStore()
+const { getProjectMastery } = useQuizMastery()
 const { t } = useI18n()
 
 const initializingAuth = ref(true)
@@ -699,6 +717,9 @@ const handleAddVideo = async () => {
       (v) => videoService.extractYoutubeId(v.proj_youtube_url || '') === targetVideoId
     )
     if (existing) {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(PENDING_URL_KEY)
+      }
       infoMsg.value = t('home.alreadyExists')
       youtubeUrl.value = ''
       autoStartAgent.value = true
@@ -707,6 +728,9 @@ const handleAddVideo = async () => {
     }
   }
 
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(PENDING_URL_KEY)
+  }
   processing.value = true
   processingUrl.value = ytUrl
   processingPhase.value = t('home.phases.creatingProfile')
@@ -842,7 +866,6 @@ onMounted(async () => {
         if (pendingUrl) {
           pendingAutoScanUrl = pendingUrl
           youtubeUrl.value = pendingUrl
-          localStorage.removeItem(PENDING_URL_KEY)
         }
       }
       if (authStore.clientUid) {
@@ -1122,5 +1145,23 @@ onUnmounted(() => {
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.mastery-thumb-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.25;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 </style>

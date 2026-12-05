@@ -161,12 +161,19 @@ const errorMsg = ref('')
 const successMsg = ref('')
 
 onMounted(async () => {
+  const route = useRoute()
+  if (route.query?.expired === '1') {
+    await supabase.auth.signOut().catch(() => {})
+    authStore.clearUser()
+    return
+  }
+
   const { data } = await supabase.auth.getSession()
   if (data?.session) {
     // Verify the token is still valid server-side before auto-redirecting (prevents login <-> / loops)
     const { data: userData, error: userError } = await supabase.auth.getUser()
     if (userError || !userData?.user) {
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+      await supabase.auth.signOut().catch(() => {})
       authStore.clearUser()
       return
     }

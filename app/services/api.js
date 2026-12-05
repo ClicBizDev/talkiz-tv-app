@@ -9,15 +9,16 @@ const getHost = () => {
         cachedApiUrl = config.public.API_URL
     } catch {
         if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-            cachedApiUrl = 'http://localhost:3091/api'
+            cachedApiUrl = 'http://localhost:3092/api'
         } else {
-            cachedApiUrl = 'https://studio.talkiz.ai/api'
+            cachedApiUrl = 'https://talkiz.tv/api'
         }
     }
     return cachedApiUrl
 }
 
 let currentAccessToken = ''
+let isHandlingAuthRedirect = false
 
 export function setAccessToken(token) {
     currentAccessToken = token || ''
@@ -54,23 +55,44 @@ export function apiClient() {
         (response) => response,
         async (error) => {
             const status = error.response?.status
-            const errCode = error.response?.data?.code
             const reqUrl = error.config?.url || ''
             const isPublicEndpoint = reqUrl.includes('/project/recent-youtube') || reqUrl.includes('/project/public')
-            // Do not treat business 403 errors (e.g. EMBED_DISABLED) or public endpoints as expired sessions
-            if (!isPublicEndpoint && (status === 401 || (status === 403 && errCode !== 'EMBED_DISABLED'))) {
-                console.warn(`[API] Session expirée (${status} sur ${reqUrl})`)
-                setAccessToken('')
-                if (typeof window !== 'undefined') {
-                    try {
-                        const supabase = useSupabaseClient()
-                        await supabase.auth.signOut({ scope: 'local' })
-                    } catch {
-                        // Ignore signOut errors during cleanup
+
+            // Only HTTP 401 indicates an invalid/expired token (403 is an authorization/project-ownership error)
+            if (!isPublicEndpoint && status === 401 && typeof window !== 'undefined') {
+                try {
+                    const supabase = useSupabaseClient()
+                    const { data: userData, error: userErr } = await supabase.auth.getUser()
+
+                    // If Supabase confirms the user session IS valid, do NOT sign out or redirect to /login!
+                    // Otherwise login.vue will see a valid Supabase session and bounce back to / in an infinite loop.
+                    // This happens when NUXT_PUBLIC_API_URL points to a backend connected to a different Supabase project.
+                    if (!userErr && userData?.user) {
+                        console.error(
+                            `[API] 401 sur ${reqUrl} alors que la session Supabase est valide (${userData.user.email}). ` +
+                            `Vérifiez que NUXT_PUBLIC_API_URL (${getHost()}) pointe vers une instance talkiz-api connectée au même projet Supabase !`
+                        )
+                        if (error.response?.data && typeof error.response.data === 'object') {
+                            error.response.data.message =
+                                'Configuration API : le serveur backend ne reconnaît pas cette session Supabase (vérifiez NUXT_PUBLIC_API_URL et le .env du backend).'
+                        }
+                        return Promise.reject(error)
                     }
-                    if (window.location.pathname !== '/login') {
-                        window.location.href = '/login'
+
+                    // Genuine expired/revoked Supabase session -> sign out completely (including cookies) and redirect once
+                    if (!isHandlingAuthRedirect) {
+                        isHandlingAuthRedirect = true
+                        console.warn(`[API] Session Supabase expirée (401 sur ${reqUrl}), déconnexion...`)
+                        setAccessToken('')
+                        await supabase.auth.signOut().catch(() => {})
+                        if (window.location.pathname !== '/login') {
+                            window.location.href = '/login?expired=1'
+                        } else {
+                            isHandlingAuthRedirect = false
+                        }
                     }
+                } catch {
+                    setAccessToken('')
                 }
             }
             return Promise.reject(error)

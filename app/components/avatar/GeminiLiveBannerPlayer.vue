@@ -65,6 +65,25 @@
             </svg>
             <span v-html="invitationText"></span>
           </button>
+
+          <!-- Quiz / Knowledge Mastery Launch Button -->
+          <button
+            type="button"
+            class="quiz-launch-btn"
+            @click.stop="startQuizSession()"
+          >
+            <span class="quiz-launch-left">
+              <span class="quiz-target-icon" aria-hidden="true">🎯</span>
+              <span>{{ isFr ? 'Tester mon savoir (Quiz 5 questions)' : 'Test my knowledge (5-question quiz)' }}</span>
+            </span>
+            <span
+              v-if="savedMastery"
+              class="quiz-saved-pill"
+              :style="{ backgroundColor: savedMastery.bestTier.pillBg }"
+            >
+              {{ savedMastery.bestTier.icon }} {{ savedMastery.bestScore }}%
+            </span>
+          </button>
         </div>
 
         <div v-else-if="bannerState === 'connecting'" class="connecting-display">
@@ -113,9 +132,134 @@
       </div>
     </div>
 
+    <!-- Live 5-Question Quiz Tracker -->
+    <div
+      v-if="hasSessionStarted && quizActive && !quizResult"
+      class="quiz-live-box"
+      @click.stop
+    >
+      <div class="quiz-live-header">
+        <span class="quiz-live-title">
+          🎯 {{ isFr ? `Quiz savoir — Question ${currentQuizQuestionNum}/5` : `Knowledge Quiz — Question ${currentQuizQuestionNum}/5` }}
+        </span>
+        <button
+          v-if="hasEmbeddedYoutubePlayer"
+          type="button"
+          class="quiz-hint-btn"
+          @click.stop="requestVideoHint"
+        >
+          🎬 {{ isFr ? 'Indice vidéo' : 'Video hint' }}
+        </button>
+      </div>
+      <div class="quiz-dots-row">
+        <div
+          v-for="(step, i) in quizSteps"
+          :key="i"
+          class="quiz-dot-item"
+          :class="`quiz-dot-item--${step.status}`"
+          :title="step.topic || `${isFr ? 'Question' : 'Question'} ${i + 1}`"
+        >
+          <span v-if="step.status === 'correct'">🟢</span>
+          <span v-else-if="step.status === 'partial'">🟡</span>
+          <span v-else-if="step.status === 'wrong'">🔴</span>
+          <span v-else class="quiz-dot-num">{{ i + 1 }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Quiz Mastery Result Card -->
+    <div
+      v-if="quizResult"
+      class="quiz-result-card"
+      :style="{
+        backgroundColor: quizResult.tier.bg,
+        borderColor: quizResult.tier.border,
+      }"
+      @click.stop
+    >
+      <div class="quiz-result-header">
+        <div class="quiz-result-badge" :style="{ color: quizResult.tier.color }">
+          <span style="font-size: 1.2rem;">{{ quizResult.tier.icon }}</span>
+          <span>{{ quizResult.tier.label }}</span>
+        </div>
+        <div class="quiz-result-score" :style="{ backgroundColor: quizResult.tier.pillBg }">
+          {{ quizResult.score }} %
+        </div>
+      </div>
+
+      <div class="quiz-result-action-text">
+        {{ quizResult.tier.action }}
+      </div>
+
+      <div v-if="quizResult.feedback" class="quiz-result-feedback">
+        {{ quizResult.feedback }}
+      </div>
+
+      <!-- Missed / Partial Passages to Review -->
+      <div v-if="quizResult.missedMoments.length > 0 && hasEmbeddedYoutubePlayer" class="quiz-missed-list">
+        <div class="quiz-missed-heading">
+          {{ isFr ? 'Passages clés à revoir :' : 'Key passages to review:' }}
+        </div>
+        <button
+          v-for="(m, idx) in quizResult.missedMoments"
+          :key="`missed-${idx}`"
+          type="button"
+          class="timestamp-action-btn"
+          @click.stop="jumpToTimestamp(m.seconds)"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="#2196F3" style="flex-shrink: 0;">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <span class="timestamp-label">{{ m.label }}</span>
+        </button>
+      </div>
+
+      <div class="quiz-result-cta-row">
+        <button
+          v-if="quizResult.score < 40 && hasEmbeddedYoutubePlayer"
+          type="button"
+          class="quiz-cta-btn quiz-cta-btn--secondary"
+          @click.stop="jumpToTimestamp(0)"
+        >
+          ▶️ {{ isFr ? 'Revoir la vidéo' : 'Rewatch video' }}
+        </button>
+        <button
+          v-if="quizResult.score >= 90"
+          type="button"
+          class="quiz-cta-btn quiz-cta-btn--primary"
+          @click.stop="startFeynmanChallenge"
+        >
+          🧠 {{ isFr ? "Expliquer à l'agent" : 'Explain to the agent' }}
+        </button>
+        <button
+          type="button"
+          class="quiz-cta-btn"
+          :class="quizResult.score >= 90 ? 'quiz-cta-btn--secondary' : 'quiz-cta-btn--primary'"
+          @click.stop="startQuizSession()"
+        >
+          🔄 {{ isFr ? 'Retenter le quiz' : 'Retry quiz' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Start Quiz Pill during normal conversation -->
+    <div
+      v-if="hasSessionStarted && !quizActive && !quizResult"
+      style="margin-top: 10px; display: flex; justify-content: center;"
+      @click.stop
+    >
+      <button
+        type="button"
+        class="quiz-inline-trigger-btn"
+        @click.stop="startQuizSession()"
+      >
+        🎯 {{ isFr ? 'Lancer un quiz en 5 questions' : 'Start 5-question quiz' }}
+      </button>
+    </div>
+
     <!-- Clickable YouTube Moment Buttons (shown during conversation) -->
     <div
-      v-if="hasSessionStarted && timestampActions.length > 0"
+      v-if="hasSessionStarted && timestampActions.length > 0 && !quizResult"
       class="timestamp-actions-box"
       @click.stop
     >
@@ -144,6 +288,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import AiMicAnimation from '../AiMicAnimation.vue'
 import { apiClient } from '../../services/api.js'
+import { useQuizMastery } from '../../composables/useQuizMastery.js'
 
 const props = defineProps({
   projectConfig: { type: Object, default: null },
@@ -187,6 +332,32 @@ const conversationEnded = ref(false)
 const hasSessionStarted = ref(false)
 const errorMessage = ref('')
 const timestampActions = ref([])
+
+// ── Quiz / Knowledge Mastery State ─────────────────────────────────────────
+const { saveQuizScore, getProjectMastery, getMasteryTier } = useQuizMastery()
+
+const isFr = computed(() => {
+  const projLang = props.projectConfig?.proj_admin_language || ''
+  if (projLang) return projLang.toLowerCase().startsWith('fr')
+  if (typeof navigator !== 'undefined' && navigator.language) {
+    return navigator.language.toLowerCase().startsWith('fr')
+  }
+  return true
+})
+
+const savedMastery = computed(() => getProjectMastery(props.projectUid, isFr.value))
+
+const createEmptyQuizSteps = () =>
+  Array.from({ length: 5 }, () => ({ status: 'pending', topic: '', seconds: null }))
+
+const quizActive = ref(false)
+const quizSteps = ref(createEmptyQuizSteps())
+const quizResult = ref(null)
+
+const currentQuizQuestionNum = computed(() => {
+  const answered = quizSteps.value.filter((s) => s.status !== 'pending').length
+  return Math.min(5, answered + 1)
+})
 
 const activeSuggestedQuestions = computed(() =>
   (props.suggestedQuestions || []).filter((q) => typeof q === 'string' && q.trim().length > 0)
@@ -555,6 +726,18 @@ VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 - DIRECT PLAYBACK RULE: Whenever the user explicitly asks to watch, play, show, or jump to a specific moment in the video, call seek_youtube_video(seconds, label) with the ACTUAL development timestamp (not the intro) and give a brief confirmation — the video will start automatically right after you finish speaking.`
   }
 
+  prompt += `
+QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
+- Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
+  1. Act as a warm, encouraging coach (not a strict examiner). Ask 5 progressive open-ended spoken questions ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis). NEVER ask multiple questions at once; wait for the user's spoken answer after each question.
+  2. Immediately after the user answers each question (1 to 5), ALWAYS call record_quiz_answer(questionNumber, result, topic, timestampSeconds) BEFORE asking the next question:
+     - result = "correct" (1 pt) if accurate in their own words.
+     - result = "partial" (0.5 pt) if incomplete or answered after a video hint.
+     - result = "wrong" (0 pt) if incorrect or if the user says "I don't know / pass".
+     - timestampSeconds = the exact development timestamp in seconds in the video where that point is explained (NEVER the intro teaser).
+  3. VIDEO HINT JOKER: If the user hesitates or asks for a hint ("indice" / "hint"), DO NOT reveal the answer! Instead, call seek_youtube_video(seconds, label) to show the relevant passage and encourage them to listen and try answering once they pause the video.
+  4. Immediately after recording the 5th answer (questionNumber = 5), call finish_quiz(scorePercent, feedbackSummary) and warmly congratulate or encourage the user in 2 short sentences.`
+
   if (useRag.value) {
     prompt += `
 - For any question about the video's content, facts, timestamps, or quotes, ALWAYS call search_video_knowledge first before answering.`
@@ -575,6 +758,42 @@ const buildToolDeclarations = () => {
       name: 'end_conversation',
       description: 'Call this when the user says goodbye or wants to end the voice conversation.',
       parameters: { type: 'OBJECT', properties: {} },
+    },
+    {
+      name: 'record_quiz_answer',
+      description: 'Record the user score for each of the 5 quiz questions immediately after the user answers.',
+      parameters: {
+        type: 'OBJECT',
+        properties: {
+          questionNumber: { type: 'NUMBER', description: 'Question number from 1 to 5' },
+          result: {
+            type: 'STRING',
+            enum: ['correct', 'partial', 'wrong'],
+            description: '"correct" (1 pt), "partial" (0.5 pt, incomplete or with hint), or "wrong" (0 pt)',
+          },
+          topic: {
+            type: 'STRING',
+            description: 'Short descriptive title of the concept/passage tested in the user language (NO timestamp numbers)',
+          },
+          timestampSeconds: {
+            type: 'NUMBER',
+            description: 'Exact timestamp in seconds in the video where this concept is explained (NOT the intro)',
+          },
+        },
+        required: ['questionNumber', 'result', 'topic'],
+      },
+    },
+    {
+      name: 'finish_quiz',
+      description: 'Call this immediately after recording the 5th quiz answer to display the Mastery Score Card and recommended learning action.',
+      parameters: {
+        type: 'OBJECT',
+        properties: {
+          scorePercent: { type: 'NUMBER', description: 'Final score percentage from 0 to 100' },
+          feedbackSummary: { type: 'STRING', description: 'Short 1-2 sentence encouraging summary in the user language' },
+        },
+        required: ['scorePercent', 'feedbackSummary'],
+      },
     },
   ]
 
@@ -935,6 +1154,60 @@ const handleToolCall = async (toolCall) => {
         // Defer video start until Gemini finishes speaking its current sentence
         scheduleSeekAfterSpeech(sec)
         result = { status: 'scheduled_after_speech', seconds: sec, clock: formatClock(sec) }
+      } else if (fnName === 'record_quiz_answer') {
+        quizActive.value = true
+        quizResult.value = null
+        const qIdx = Math.max(0, Math.min(4, (Math.round(Number(args.questionNumber)) || 1) - 1))
+        const status = ['correct', 'partial', 'wrong'].includes(args.result) ? args.result : 'wrong'
+        const sec = args.timestampSeconds !== undefined ? Math.max(0, Math.floor(Number(args.timestampSeconds) || 0)) : null
+        const updated = [...quizSteps.value]
+        updated[qIdx] = {
+          status,
+          topic: String(args.topic || '').trim(),
+          seconds: sec,
+        }
+        quizSteps.value = updated
+        result = {
+          status: 'recorded',
+          questionNumber: qIdx + 1,
+          note: qIdx < 4
+            ? `Give brief warm feedback on Question ${qIdx + 1} and immediately ask Question ${qIdx + 2}.`
+            : 'All 5 questions answered! Now call finish_quiz immediately.',
+        }
+      } else if (fnName === 'finish_quiz') {
+        const answeredSteps = quizSteps.value.filter((s) => s.status !== 'pending')
+        let computedScore = Math.max(0, Math.min(100, Math.round(Number(args.scorePercent) || 0)))
+        if (answeredSteps.length > 0) {
+          const pts = quizSteps.value.reduce((acc, s) => {
+            if (s.status === 'correct') return acc + 1
+            if (s.status === 'partial') return acc + 0.5
+            return acc
+          }, 0)
+          computedScore = Math.round((pts / 5) * 100)
+        }
+        const missedMoments = quizSteps.value
+          .filter((s) => (s.status === 'wrong' || s.status === 'partial') && s.seconds !== null && s.topic)
+          .map((s) => ({
+            seconds: s.seconds,
+            label: s.topic,
+          }))
+
+        const tier = getMasteryTier(computedScore, isFr.value)
+        saveQuizScore(props.projectUid, computedScore)
+        quizResult.value = {
+          score: computedScore,
+          tier,
+          feedback: String(args.feedbackSummary || '').trim(),
+          missedMoments,
+        }
+        quizActive.value = false
+        result = {
+          status: 'quiz_completed',
+          scorePercent: computedScore,
+          level: tier.label,
+          recommendedAction: tier.action,
+          note: 'The visual Mastery Score Card is now displayed on screen. Announce the score and level warmly in 2 short sentences without reading raw URLs.',
+        }
       } else if (fnName === 'end_conversation') {
         scheduleCloseAfterSpeech()
         result = { status: 'closing_after_farewell', note: 'Say a brief goodbye sentence; the session will close automatically once you finish speaking.' }
@@ -1217,10 +1490,16 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
       }
     }
   } catch (err) {
-    console.error('[GeminiLive] Failed to start session:', err)
-    errorMessage.value = err?.response?.data?.error || err?.message || 'Unable to start voice session.'
+    const apiData = err?.response?.data
+    console.error('[GeminiLive] Failed to start session:', apiData || err)
+    if (apiData?.error && apiData?.details) {
+      errorMessage.value = `${apiData.error}: ${apiData.details}`
+    } else {
+      errorMessage.value = apiData?.error || err?.message || 'Unable to start voice session.'
+    }
     bannerState.value = 'initial'
     hasSessionStarted.value = false
+    quizActive.value = false
   }
 }
 
@@ -1259,6 +1538,7 @@ const cleanupAndPersist = async () => {
   hasSessionStarted.value = false
   conversationEnded.value = true
   isPaused.value = false
+  quizActive.value = false
 
   // Flush any in-progress partial transcripts
   if (currentUserTranscript.trim()) {
@@ -1344,6 +1624,53 @@ const handleSuggestedQuestion = (q) => {
     startSession(q)
   } else if (bannerState.value === 'conversation') {
     sendTextTurn(q)
+  }
+}
+
+const QUIZ_START_PROMPT_FR =
+  'Lance immédiatement le Quiz Savoir en 5 questions sur cette vidéo : accueille-moi chaleureusement en 1 courte phrase ("C\'est parti pour 5 questions sur la vidéo !") et pose tout de suite la Question 1 (ouverte et concise). N\'oublie pas d\'appeler record_quiz_answer après chacune de mes 5 réponses puis finish_quiz à la fin.'
+
+const QUIZ_START_PROMPT_EN =
+  'Start the 5-question Knowledge Quiz on this video right now: greet me warmly in 1 short sentence ("Let\'s test your knowledge in 5 questions!") and immediately ask Question 1 (open-ended and concise). Remember to call record_quiz_answer after each of my 5 answers and finish_quiz at the end.'
+
+const startQuizSession = () => {
+  quizResult.value = null
+  quizSteps.value = createEmptyQuizSteps()
+  quizActive.value = true
+  const prompt = isFr.value ? QUIZ_START_PROMPT_FR : QUIZ_START_PROMPT_EN
+  if (bannerState.value === 'initial') {
+    startSession(prompt)
+  } else if (bannerState.value === 'conversation') {
+    if (isPaused.value) resumeAgent({ pauseExternalMedia: true })
+    sendTextTurn(prompt)
+  }
+}
+
+const requestVideoHint = () => {
+  if (bannerState.value !== 'conversation') return
+  if (isPaused.value) resumeAgent({ pauseExternalMedia: true })
+  sendTextTurn(
+    isFr.value
+      ? 'Je voudrais un indice vidéo pour cette question : sans me donner la réponse, lance le passage correspondant dans la vidéo avec seek_youtube_video pour m\'aider à trouver.'
+      : 'I would like a video hint for this question: without giving away the answer, jump to the relevant passage in the video using seek_youtube_video so I can figure it out.'
+  )
+}
+
+const startFeynmanChallenge = () => {
+  quizResult.value = null
+  if (bannerState.value === 'initial') {
+    startSession(
+      isFr.value
+        ? 'Lançons le Défi Feynman ! Joue le rôle d\'un débutant curieux et demande-moi de t\'expliquer simplement le sujet principal de cette vidéo avec mes propres mots.'
+        : 'Let\'s do the Feynman Challenge! Act as a curious beginner and ask me to explain the main topic of this video simply in my own words.'
+    )
+  } else if (bannerState.value === 'conversation') {
+    if (isPaused.value) resumeAgent({ pauseExternalMedia: true })
+    sendTextTurn(
+      isFr.value
+        ? 'Lançons le Défi Feynman ! Joue le rôle d\'un débutant curieux et demande-moi de t\'expliquer simplement le sujet principal de cette vidéo avec mes propres mots.'
+        : 'Let\'s do the Feynman Challenge! Act as a curious beginner and ask me to explain the main topic of this video simply in my own words.'
+    )
   }
 }
 
@@ -1543,5 +1870,243 @@ defineExpose({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ── Quiz / Knowledge Mastery Styles ───────────────────────────────────── */
+.quiz-launch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  margin-top: 2px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(33, 150, 243, 0.38);
+  background: linear-gradient(135deg, rgba(33, 150, 243, 0.11), rgba(16, 185, 129, 0.11));
+  color: #0f172a;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.quiz-launch-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(33, 150, 243, 0.16);
+}
+
+.quiz-launch-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quiz-target-icon {
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.quiz-saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.quiz-inline-trigger-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(33, 150, 243, 0.32);
+  background: rgba(33, 150, 243, 0.08);
+  color: #0f172a;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.quiz-inline-trigger-btn:hover {
+  background: rgba(33, 150, 243, 0.16);
+}
+
+.quiz-live-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  width: 100%;
+}
+
+.quiz-live-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.quiz-live-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.quiz-hint-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quiz-hint-btn:hover {
+  background: #fef3c7;
+}
+
+.quiz-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.quiz-dot-item {
+  flex: 1;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #64748b;
+  transition: all 0.2s ease;
+}
+
+.quiz-dot-item--correct {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.quiz-dot-item--partial {
+  border-color: #fde047;
+  background: #fefce8;
+}
+
+.quiz-dot-item--wrong {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.quiz-dot-num {
+  font-size: 0.76rem;
+}
+
+.quiz-result-card {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  overflow-y: auto;
+}
+
+.quiz-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quiz-result-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.quiz-result-score {
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.quiz-result-action-text {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.4;
+}
+
+.quiz-result-feedback {
+  font-size: 0.79rem;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.quiz-missed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.quiz-missed-heading {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.quiz-result-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.quiz-cta-btn {
+  flex: 1;
+  min-width: 120px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s ease;
+}
+
+.quiz-cta-btn:hover {
+  opacity: 0.9;
+}
+
+.quiz-cta-btn--primary {
+  background: #2196F3;
+  color: #ffffff;
+}
+
+.quiz-cta-btn--secondary {
+  background: rgba(15, 23, 42, 0.08);
+  color: #0f172a;
 }
 </style>

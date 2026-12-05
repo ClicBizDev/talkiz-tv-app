@@ -10,6 +10,11 @@ const tvConnecting = ref(false)
 const tvPlaybackState = ref('paused') // 'playing' | 'paused' | 'ended'
 const tvCurrentTime = ref(0)
 const tvError = ref('')
+const showTvDialog = ref(false)
+
+const openTvDialog = () => {
+  showTvDialog.value = true
+}
 
 let channel = null
 let pingTimer = null
@@ -201,6 +206,8 @@ export function useTvRemote() {
     tvPlaybackState,
     tvCurrentTime,
     tvError,
+    showTvDialog,
+    openTvDialog,
     generateTvCode,
     normalizeTvCode,
     getSavedTvCode,

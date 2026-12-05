@@ -140,11 +140,11 @@
           </div>
         </div>
 
-        <v-card-text v-if="videoTitle" class="pa-3 pa-sm-4 d-flex align-center justify-space-between ga-2" style="background: #ffffff;">
+        <v-card-text class="pa-3 pa-sm-4 d-flex align-center justify-space-between ga-2" style="background: #ffffff;">
           <div class="text-subtitle-1 font-weight-bold text-black d-flex align-center" style="line-height: 1.3; min-width: 0;">
             <v-icon size="20" color="primary" class="mr-2 flex-shrink-0">mdi-play-circle-outline</v-icon>
             <span style="display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-              {{ videoTitle }}
+              {{ videoTitle || 'YouTube Video' }}
             </span>
           </div>
           <div class="d-flex align-center ga-1 flex-shrink-0">
@@ -152,14 +152,16 @@
               <template #activator="{ props: tooltipProps }">
                 <v-btn
                   v-bind="tooltipProps"
-                  icon
+                  variant="tonal"
+                  color="primary"
+                  rounded="pill"
                   size="small"
-                  :variant="isTvConnected ? 'tonal' : 'text'"
-                  :color="isTvConnected ? 'primary' : 'grey-darken-1'"
+                  class="text-none font-weight-bold px-3"
                   aria-label="Diffuser sur TV"
-                  @click="openTvDialog"
+                  @click="openTvDialog()"
                 >
-                  <v-icon size="20">{{ isTvConnected ? 'mdi-cast-connected' : 'mdi-cast' }}</v-icon>
+                  <v-icon start size="17">{{ isTvConnected ? 'mdi-cast-connected' : 'mdi-cast' }}</v-icon>
+                  <span>{{ isTvConnected ? `TV · ${tvRoomCode}` : 'TV' }}</span>
                 </v-btn>
               </template>
             </v-tooltip>
@@ -318,90 +320,6 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
-
-    <!-- Second Screen / TV Pairing Dialog -->
-    <v-dialog v-model="showTvDialog" max-width="440" width="calc(100% - 24px)">
-      <v-card rounded="xl" class="pa-4">
-        <v-card-title class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold px-1 pb-2">
-          <v-avatar size="34" color="#eff6ff">
-            <v-icon size="20" color="#2196F3">mdi-television</v-icon>
-          </v-avatar>
-          <span>Mode TV / Second Écran</span>
-        </v-card-title>
-
-        <v-card-text class="px-1 pt-2 pb-3 text-body-2 text-grey-darken-2" style="line-height: 1.5;">
-          <template v-if="isTvConnected">
-            <v-alert type="success" variant="tonal" density="compact" class="mb-3">
-              Connecté à l’écran TV (Code <strong>{{ tvRoomCode }}</strong>). Votre téléphone pilote la lecture et l’assistant vocal reste ici.
-            </v-alert>
-          </template>
-          <template v-else>
-            <p class="mb-3">
-              Ouvrez <strong>{{ tvPageUrlDisplay }}</strong> sur votre TV ou ordinateur, puis saisissez le code à 4 caractères affiché à l’écran :
-            </p>
-            <v-text-field
-              v-model="tvCodeInput"
-              label="Code TV (ex: A7K2)"
-              placeholder="A7K2"
-              maxlength="4"
-              variant="outlined"
-              density="comfortable"
-              hide-details
-              class="mb-3 text-uppercase"
-              @update:model-value="tvCodeInput = normalizeTvCode($event)"
-              @keyup.enter="submitTvCode"
-            />
-            <v-alert v-if="tvError" type="error" variant="tonal" density="compact" class="mb-3">
-              {{ tvError }}
-            </v-alert>
-          </template>
-        </v-card-text>
-
-        <v-card-actions class="d-flex flex-wrap justify-space-between ga-2 px-1 pt-1">
-          <v-btn
-            variant="text"
-            color="primary"
-            size="small"
-            class="text-none"
-            href="/tv"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <v-icon start size="16">mdi-open-in-new</v-icon>
-            Ouvrir l'écran TV (/tv)
-          </v-btn>
-
-          <div class="d-flex align-center ga-2">
-            <v-btn variant="text" color="grey-darken-1" class="text-none" @click="showTvDialog = false">
-              Fermer
-            </v-btn>
-            <v-btn
-              v-if="isTvConnected"
-              color="error"
-              variant="tonal"
-              rounded="pill"
-              class="text-none font-weight-bold px-4"
-              @click="handleDisconnectTv"
-            >
-              Déconnecter
-            </v-btn>
-            <v-btn
-              v-else
-              color="primary"
-              variant="flat"
-              rounded="pill"
-              class="text-white text-none font-weight-bold px-5"
-              style="background-color: #2196F3 !important;"
-              :loading="tvConnecting"
-              :disabled="tvCodeInput.length !== 4 || tvConnecting"
-              @click="submitTvCode"
-            >
-              Connecter la TV
-            </v-btn>
-          </div>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
   </div>
 </template>
 
@@ -435,35 +353,15 @@ const supabase = useSupabaseClient()
 const {
   tvRoomCode,
   isTvConnected,
-  tvConnecting,
   tvPlaybackState,
-  tvError,
-  normalizeTvCode,
+  openTvDialog,
   onTvStateMessage,
   sendTvCommand,
-  connectRemoteToTv,
   disconnectRemote,
 } = useTvRemote()
 
-const showTvDialog = ref(false)
-const tvCodeInput = ref('')
-const tvPageUrlDisplay = computed(() =>
-  typeof window !== 'undefined' ? `${window.location.host}/tv` : 'talkiz.tv/tv'
-)
-
-const openTvDialog = () => {
-  tvCodeInput.value = tvRoomCode.value || ''
-  showTvDialog.value = true
-}
-
-const submitTvCode = async () => {
-  if (tvCodeInput.value.length !== 4) return
-  await connectRemoteToTv(supabase, tvCodeInput.value)
-}
-
 const handleDisconnectTv = async () => {
   await disconnectRemote(supabase)
-  showTvDialog.value = false
 }
 
 const toggleTvPlayPause = () => {
@@ -770,12 +668,6 @@ watch([youtubeVideoId, isTvConnected], ([vid, connected]) => {
     })
   }
 }, { immediate: true })
-
-watch(isTvConnected, (connected) => {
-  if (connected) {
-    showTvDialog.value = false
-  }
-})
 
 let unsubscribeTvState = null
 

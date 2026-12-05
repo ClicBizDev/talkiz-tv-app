@@ -111,8 +111,26 @@
           </button>
         </div>
 
-        <!-- Right: Credits counter + Recharge + Account icon (when logged in) -->
+        <!-- Right: Credits counter + TV button + Recharge + Account icon (when logged in) -->
         <div v-else class="d-flex align-center ga-1 ga-sm-2 flex-shrink-0">
+          <!-- Mode TV / Cast button -->
+          <v-tooltip :text="isTvConnected ? `Connecté à la TV (${tvRoomCode})` : 'Mode TV / Second Écran (/tv)'" location="bottom">
+            <template #activator="{ props: tooltipProps }">
+              <v-btn
+                v-bind="tooltipProps"
+                color="primary"
+                :variant="isTvConnected ? 'flat' : 'tonal'"
+                rounded="pill"
+                size="small"
+                class="text-none font-weight-bold px-2 px-sm-3 flex-shrink-0"
+                @click="openTvDialog()"
+              >
+                <v-icon size="17" class="mr-sm-1">{{ isTvConnected ? 'mdi-cast-connected' : 'mdi-cast' }}</v-icon>
+                <span class="d-none d-sm-inline">{{ isTvConnected ? tvRoomCode : 'TV' }}</span>
+              </v-btn>
+            </template>
+          </v-tooltip>
+
           <!-- Credit counter (1 credit = 1 minute) -->
           <div class="d-flex align-center rounded-pill px-2 py-1" style="background: #f1f5f9; border: 1px solid #e2e8f0;">
             <v-tooltip :text="t('nav.creditsTooltip')" location="bottom">
@@ -173,6 +191,90 @@
 
     <!-- Account Dialog -->
     <AccountDialog v-if="authStore.isAuthenticated" v-model="showAccountDialog" />
+
+    <!-- Global Second Screen / TV Pairing Dialog -->
+    <v-dialog v-model="showTvDialog" max-width="440" width="calc(100% - 24px)">
+      <v-card rounded="xl" class="pa-4">
+        <v-card-title class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold px-1 pb-2">
+          <v-avatar size="34" color="#eff6ff">
+            <v-icon size="20" color="#2196F3">mdi-television</v-icon>
+          </v-avatar>
+          <span>Mode TV / Second Écran</span>
+        </v-card-title>
+
+        <v-card-text class="px-1 pt-2 pb-3 text-body-2 text-grey-darken-2" style="line-height: 1.5;">
+          <template v-if="isTvConnected">
+            <v-alert type="success" variant="tonal" density="compact" class="mb-3">
+              Connecté à l’écran TV (Code <strong>{{ tvRoomCode }}</strong>). Votre téléphone pilote la lecture et l’assistant vocal reste ici.
+            </v-alert>
+          </template>
+          <template v-else>
+            <p class="mb-3">
+              Ouvrez <strong>{{ tvPageUrlDisplay }}</strong> sur votre TV ou ordinateur, puis saisissez le code à 4 caractères affiché à l’écran :
+            </p>
+            <v-text-field
+              v-model="tvCodeInput"
+              label="Code TV (ex: A7K2)"
+              placeholder="A7K2"
+              maxlength="4"
+              variant="outlined"
+              density="comfortable"
+              hide-details
+              class="mb-3 text-uppercase"
+              @update:model-value="tvCodeInput = normalizeTvCode($event)"
+              @keyup.enter="submitTvCode"
+            />
+            <v-alert v-if="tvError" type="error" variant="tonal" density="compact" class="mb-3">
+              {{ tvError }}
+            </v-alert>
+          </template>
+        </v-card-text>
+
+        <v-card-actions class="d-flex flex-wrap justify-space-between ga-2 px-1 pt-1">
+          <v-btn
+            variant="text"
+            color="primary"
+            size="small"
+            class="text-none"
+            href="/tv"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <v-icon start size="16">mdi-open-in-new</v-icon>
+            Ouvrir l'écran TV (/tv)
+          </v-btn>
+
+          <div class="d-flex align-center ga-2">
+            <v-btn variant="text" color="grey-darken-1" class="text-none" @click="showTvDialog = false">
+              Fermer
+            </v-btn>
+            <v-btn
+              v-if="isTvConnected"
+              color="error"
+              variant="tonal"
+              rounded="pill"
+              class="text-none font-weight-bold px-4"
+              @click="handleDisconnectTv"
+            >
+              Déconnecter
+            </v-btn>
+            <v-btn
+              v-else
+              color="primary"
+              variant="flat"
+              rounded="pill"
+              class="text-white text-none font-weight-bold px-5"
+              style="background-color: #2196F3 !important;"
+              :loading="tvConnecting"
+              :disabled="tvCodeInput.length !== 4 || tvConnecting"
+              @click="submitTvCode"
+            >
+              Connecter la TV
+            </v-btn>
+          </div>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-main class="d-flex flex-column" style="background: #DCEBFE; min-height: 100vh;">
       <!-- Mobile / Small Tablet URL Bar attached directly under the white header (< 960px / md) -->
@@ -257,13 +359,14 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useVideosStore } from '../../stores/videos'
 import { setAccessToken } from '../services/api.js'
 import videoService from '../services/video.service.js'
 import VideosDrawer from '../components/video/VideosDrawer.vue'
 import AccountDialog from '../components/video/AccountDialog.vue'
+import { useTvRemote } from '../composables/useTvRemote.js'
 
 const PENDING_URL_KEY = 'talkiz_pending_youtube_url'
 
@@ -272,9 +375,46 @@ const authStore = useAuthStore()
 const videosStore = useVideosStore()
 const { startGoogleSignIn } = useGoogleDirectAuth()
 const { t } = useI18n()
+const {
+  tvRoomCode,
+  isTvConnected,
+  tvConnecting,
+  tvError,
+  showTvDialog,
+  openTvDialog,
+  normalizeTvCode,
+  connectRemoteToTv,
+  disconnectRemote,
+} = useTvRemote()
 
 const showAccountDialog = ref(false)
 const signingInGoogle = ref(false)
+const tvCodeInput = ref('')
+const tvPageUrlDisplay = computed(() =>
+  typeof window !== 'undefined' ? `${window.location.host}/tv` : 'talkiz.tv/tv'
+)
+
+watch(showTvDialog, (open) => {
+  if (open) {
+    tvCodeInput.value = tvRoomCode.value || ''
+  }
+})
+
+watch(isTvConnected, (connected) => {
+  if (connected) {
+    showTvDialog.value = false
+  }
+})
+
+const submitTvCode = async () => {
+  if (tvCodeInput.value.length !== 4) return
+  await connectRemoteToTv(supabase, tvCodeInput.value)
+}
+
+const handleDisconnectTv = async () => {
+  await disconnectRemote(supabase)
+  showTvDialog.value = false
+}
 
 const signInWithGoogleHeader = async () => {
   if (signingInGoogle.value) return

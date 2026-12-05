@@ -761,6 +761,7 @@ const buildToolDeclarations = () => {
     },
     {
       name: 'record_quiz_answer',
+      behavior: 'NON_BLOCKING',
       description: 'Record the user score for each of the 5 quiz questions immediately after the user answers.',
       parameters: {
         type: 'OBJECT',
@@ -814,6 +815,7 @@ const buildToolDeclarations = () => {
   if (props.hasEmbeddedYoutubePlayer) {
     decls.push({
       name: 'display_video_buttons',
+      behavior: 'NON_BLOCKING',
       description: 'Display clickable buttons for one or more moments/sections of the video so the user can jump directly to any of them. Use the ACTUAL timestamps where each topic is developed (NOT the intro teaser).',
       parameters: {
         type: 'OBJECT',
@@ -1146,6 +1148,7 @@ const handleToolCall = async (toolCall) => {
         result = {
           status: 'displayed',
           count: timestampActions.value.length,
+          scheduling: 'SILENT',
           note: 'Buttons are already visible on screen. Do NOT repeat any sentence you already started or said.',
         }
       } else if (fnName === 'seek_youtube_video') {
@@ -1176,6 +1179,7 @@ const handleToolCall = async (toolCall) => {
           result = {
             status: 'recorded',
             questionNumber: qIdx + 1,
+            scheduling: 'SILENT',
             note: qIdx === 4 && !quizResult.value
               ? 'Saved silently. Now call finish_quiz without repeating previous feedback.'
               : 'Saved silently. You ALREADY spoke your feedback/question to the user — DO NOT speak again, DO NOT repeat anything, and wait silently for the user to answer.',
@@ -1185,6 +1189,7 @@ const handleToolCall = async (toolCall) => {
             status: 'recorded',
             questionNumber: qIdx + 1,
             nextQuestion: qIdx < 4 ? qIdx + 2 : null,
+            scheduling: 'WHEN_IDLE',
             note: qIdx < 4
               ? 'Saved. Briefly acknowledge and ask the next question ONCE, then stop and wait for the user.'
               : 'All 5 answers recorded. Call finish_quiz now.',
@@ -1194,6 +1199,7 @@ const handleToolCall = async (toolCall) => {
         if (quizResult.value) {
           result = {
             status: 'already_completed',
+            scheduling: 'SILENT',
             note: 'Result card is already displayed. Do NOT speak again or repeat your summary.',
           }
         } else {

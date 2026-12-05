@@ -162,6 +162,7 @@
           <span v-if="step.status === 'correct'">🟢</span>
           <span v-else-if="step.status === 'partial'">🟡</span>
           <span v-else-if="step.status === 'wrong'">🔴</span>
+          <span v-else-if="step.status === 'answered'" class="quiz-dot-answered">✓</span>
           <span v-else class="quiz-dot-num">{{ i + 1 }}</span>
         </div>
       </div>
@@ -351,12 +352,12 @@ const createEmptyQuizSteps = () =>
   Array.from({ length: 5 }, () => ({ status: 'pending', topic: '', seconds: null }))
 
 const quizActive = ref(false)
+const quizAnsweredCount = ref(0)
 const quizSteps = ref(createEmptyQuizSteps())
 const quizResult = ref(null)
 
 const currentQuizQuestionNum = computed(() => {
-  const answered = quizSteps.value.filter((s) => s.status !== 'pending').length
-  return Math.min(5, answered + 1)
+  return Math.min(5, quizAnsweredCount.value + 1)
 })
 
 const activeSuggestedQuestions = computed(() =>
@@ -729,14 +730,10 @@ VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
   prompt += `
 QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
 - Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
-  1. Act as a warm, encouraging coach (not a strict examiner). Ask 5 progressive open-ended spoken questions ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis). NEVER ask multiple questions at once; wait for the user's spoken answer after each question.
-  2. Immediately after the user answers each question (1 to 5), ALWAYS call record_quiz_answer(questionNumber, result, topic, timestampSeconds) AT MOST ONCE per question, BEFORE speaking your feedback and the next question. NEVER call record_quiz_answer twice for the same question, and NEVER repeat any feedback or question you have already spoken:
-     - result = "correct" (1 pt) if accurate in their own words.
-     - result = "partial" (0.5 pt) if incomplete or answered after a video hint.
-     - result = "wrong" (0 pt) if incorrect or if the user says "I don't know / pass".
-     - timestampSeconds = the exact development timestamp in seconds in the video where that point is explained (NEVER the intro teaser).
-  3. VIDEO HINT JOKER: If the user hesitates or asks for a hint ("indice" / "hint"), DO NOT reveal the answer! Instead, call seek_youtube_video(seconds, label) to show the relevant passage and encourage them to listen and try answering once they pause the video.
-  4. Immediately after recording the 5th answer (questionNumber = 5), call finish_quiz(scorePercent, feedbackSummary) AT MOST ONCE, warmly congratulate or encourage the user in 2 short sentences, and NEVER repeat the score announcement.`
+  1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
+  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak.
+  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4 — simply validate/correct the user's spoken answer warmly in 1 brief sentence and ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
+  4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) ONCE with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser), then warmly announce their score and level ONCE in 2 short sentences.`
 
   if (useRag.value) {
     prompt += `
@@ -760,40 +757,39 @@ const buildToolDeclarations = () => {
       parameters: { type: 'OBJECT', properties: {} },
     },
     {
-      name: 'record_quiz_answer',
-      behavior: 'NON_BLOCKING',
-      description: 'Record the user score for each of the 5 quiz questions immediately after the user answers.',
-      parameters: {
-        type: 'OBJECT',
-        properties: {
-          questionNumber: { type: 'NUMBER', description: 'Question number from 1 to 5' },
-          result: {
-            type: 'STRING',
-            enum: ['correct', 'partial', 'wrong'],
-            description: '"correct" (1 pt), "partial" (0.5 pt, incomplete or with hint), or "wrong" (0 pt)',
-          },
-          topic: {
-            type: 'STRING',
-            description: 'Short descriptive title of the concept/passage tested in the user language (NO timestamp numbers)',
-          },
-          timestampSeconds: {
-            type: 'NUMBER',
-            description: 'Exact timestamp in seconds in the video where this concept is explained (NOT the intro)',
-          },
-        },
-        required: ['questionNumber', 'result', 'topic'],
-      },
-    },
-    {
       name: 'finish_quiz',
-      description: 'Call this immediately after recording the 5th quiz answer to display the Mastery Score Card and recommended learning action.',
+      description: 'Call this ONCE ONLY AFTER the user has answered the 5th quiz question to display the Mastery Score Card with the results of all 5 questions.',
       parameters: {
         type: 'OBJECT',
         properties: {
-          scorePercent: { type: 'NUMBER', description: 'Final score percentage from 0 to 100' },
+          scorePercent: { type: 'NUMBER', description: 'Final score percentage from 0 to 100 (correct=20, partial=10, wrong=0 per question)' },
           feedbackSummary: { type: 'STRING', description: 'Short 1-2 sentence encouraging summary in the user language' },
+          answers: {
+            type: 'ARRAY',
+            description: 'Ordered evaluation of the 5 quiz questions (1 to 5)',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                questionNumber: { type: 'NUMBER', description: 'Question number from 1 to 5' },
+                result: {
+                  type: 'STRING',
+                  enum: ['correct', 'partial', 'wrong'],
+                  description: '"correct" (1 pt), "partial" (0.5 pt), or "wrong" (0 pt)',
+                },
+                topic: {
+                  type: 'STRING',
+                  description: 'Short descriptive title of the concept tested in the user language (NO timestamp numbers)',
+                },
+                timestampSeconds: {
+                  type: 'NUMBER',
+                  description: 'Exact timestamp in seconds in the video where this concept is explained (NOT the intro)',
+                },
+              },
+              required: ['questionNumber', 'result', 'topic'],
+            },
+          },
         },
-        required: ['scorePercent', 'feedbackSummary'],
+        required: ['scorePercent', 'answers', 'feedbackSummary'],
       },
     },
   ]
@@ -815,7 +811,6 @@ const buildToolDeclarations = () => {
   if (props.hasEmbeddedYoutubePlayer) {
     decls.push({
       name: 'display_video_buttons',
-      behavior: 'NON_BLOCKING',
       description: 'Display clickable buttons for one or more moments/sections of the video so the user can jump directly to any of them. Use the ACTUAL timestamps where each topic is developed (NOT the intro teaser).',
       parameters: {
         type: 'OBJECT',
@@ -1148,7 +1143,6 @@ const handleToolCall = async (toolCall) => {
         result = {
           status: 'displayed',
           count: timestampActions.value.length,
-          scheduling: 'SILENT',
           note: 'Buttons are already visible on screen. Do NOT repeat any sentence you already started or said.',
         }
       } else if (fnName === 'seek_youtube_video') {
@@ -1157,56 +1151,35 @@ const handleToolCall = async (toolCall) => {
         // Defer video start until Gemini finishes speaking its current sentence
         scheduleSeekAfterSpeech(sec)
         result = { status: 'scheduled_after_speech', seconds: sec, clock: formatClock(sec) }
-      } else if (fnName === 'record_quiz_answer') {
-        quizActive.value = true
-        quizResult.value = null
-        const qIdx = Math.max(0, Math.min(4, (Math.round(Number(args.questionNumber)) || 1) - 1))
-        const alreadyRecorded = quizSteps.value[qIdx]?.status !== 'pending'
-        const alreadySpokeThisTurn = currentAiTranscript.trim().length > 15
-        if (!alreadyRecorded) {
-          const status = ['correct', 'partial', 'wrong'].includes(args.result) ? args.result : 'wrong'
-          const sec = args.timestampSeconds !== undefined ? Math.max(0, Math.floor(Number(args.timestampSeconds) || 0)) : null
-          const updated = [...quizSteps.value]
-          updated[qIdx] = {
-            status,
-            topic: String(args.topic || '').trim(),
-            seconds: sec,
-          }
-          quizSteps.value = updated
-        }
-
-        if (alreadyRecorded || alreadySpokeThisTurn) {
-          result = {
-            status: 'recorded',
-            questionNumber: qIdx + 1,
-            scheduling: 'SILENT',
-            note: qIdx === 4 && !quizResult.value
-              ? 'Saved silently. Now call finish_quiz without repeating previous feedback.'
-              : 'Saved silently. You ALREADY spoke your feedback/question to the user — DO NOT speak again, DO NOT repeat anything, and wait silently for the user to answer.',
-          }
-        } else {
-          result = {
-            status: 'recorded',
-            questionNumber: qIdx + 1,
-            nextQuestion: qIdx < 4 ? qIdx + 2 : null,
-            scheduling: 'WHEN_IDLE',
-            note: qIdx < 4
-              ? 'Saved. Briefly acknowledge and ask the next question ONCE, then stop and wait for the user.'
-              : 'All 5 answers recorded. Call finish_quiz now.',
-          }
-        }
       } else if (fnName === 'finish_quiz') {
         if (quizResult.value) {
           result = {
             status: 'already_completed',
-            scheduling: 'SILENT',
             note: 'Result card is already displayed. Do NOT speak again or repeat your summary.',
           }
         } else {
-          const answeredSteps = quizSteps.value.filter((s) => s.status !== 'pending')
+          const rawAnswers = Array.isArray(args.answers) ? args.answers : []
+          if (rawAnswers.length > 0) {
+            const populated = createEmptyQuizSteps()
+            rawAnswers.forEach((ans, idx) => {
+              const qIdx = ans?.questionNumber !== undefined
+                ? Math.max(0, Math.min(4, (Math.round(Number(ans.questionNumber)) || idx + 1) - 1))
+                : Math.min(4, idx)
+              const status = ['correct', 'partial', 'wrong'].includes(ans?.result) ? ans.result : 'wrong'
+              const sec = ans?.timestampSeconds !== undefined ? Math.max(0, Math.floor(Number(ans.timestampSeconds) || 0)) : null
+              populated[qIdx] = {
+                status,
+                topic: String(ans?.topic || '').trim(),
+                seconds: sec,
+              }
+            })
+            quizSteps.value = populated
+          }
+
+          const evaluatedSteps = quizSteps.value.filter((s) => ['correct', 'partial', 'wrong'].includes(s.status))
           let computedScore = Math.max(0, Math.min(100, Math.round(Number(args.scorePercent) || 0)))
-          if (answeredSteps.length > 0) {
-            const pts = quizSteps.value.reduce((acc, s) => {
+          if (evaluatedSteps.length > 0) {
+            const pts = evaluatedSteps.reduce((acc, s) => {
               if (s.status === 'correct') return acc + 1
               if (s.status === 'partial') return acc + 0.5
               return acc
@@ -1379,6 +1352,15 @@ const handleServerMessage = async (rawData) => {
       devLog('🧑 USER:', lastUserText)
       transcriptEntries.push({ role: 'user', content: lastUserText })
       currentUserTranscript = ''
+      if (quizActive.value && quizAnsweredCount.value < 5) {
+        const idx = quizAnsweredCount.value
+        const updated = [...quizSteps.value]
+        if (updated[idx] && updated[idx].status === 'pending') {
+          updated[idx] = { ...updated[idx], status: 'answered' }
+          quizSteps.value = updated
+        }
+        quizAnsweredCount.value = idx + 1
+      }
     }
     if (lastAiText) {
       devLog('🤖 AI:', lastAiText)
@@ -1568,6 +1550,7 @@ const cleanupAndPersist = async () => {
   conversationEnded.value = true
   isPaused.value = false
   quizActive.value = false
+  quizAnsweredCount.value = 0
 
   // Flush any in-progress partial transcripts
   if (currentUserTranscript.trim()) {
@@ -1657,14 +1640,15 @@ const handleSuggestedQuestion = (q) => {
 }
 
 const QUIZ_START_PROMPT_FR =
-  'Lance immédiatement le Quiz Savoir en 5 questions sur cette vidéo : accueille-moi chaleureusement en 1 courte phrase ("C\'est parti pour 5 questions sur la vidéo !") et pose tout de suite la Question 1 (ouverte et concise). N\'oublie pas d\'appeler record_quiz_answer après chacune de mes 5 réponses puis finish_quiz à la fin.'
+  'Lance immédiatement le Quiz Savoir en 5 questions sur cette vidéo : accueille-moi chaleureusement en 1 courte phrase ("C\'est parti pour 5 questions sur la vidéo !") et pose UNIQUEMENT la Question 1 (ouverte et concise), puis attends ma réponse en silence sans jamais donner la réponse ni appeler d\'outil. À la toute fin, seulement après ma 5e réponse, appelle finish_quiz une seule fois avec les 5 résultats.'
 
 const QUIZ_START_PROMPT_EN =
-  'Start the 5-question Knowledge Quiz on this video right now: greet me warmly in 1 short sentence ("Let\'s test your knowledge in 5 questions!") and immediately ask Question 1 (open-ended and concise). Remember to call record_quiz_answer after each of my 5 answers and finish_quiz at the end.'
+  'Start the 5-question Knowledge Quiz on this video right now: greet me warmly in 1 short sentence ("Let\'s test your knowledge in 5 questions!") and ask ONLY Question 1 (open-ended and concise), then wait silently for my answer without revealing it or calling any tool. Only after my 5th answer, call finish_quiz once with all 5 results.'
 
 const startQuizSession = () => {
   quizResult.value = null
   quizSteps.value = createEmptyQuizSteps()
+  quizAnsweredCount.value = 0
   quizActive.value = true
   const prompt = isFr.value ? QUIZ_START_PROMPT_FR : QUIZ_START_PROMPT_EN
   if (bannerState.value === 'initial') {
@@ -2039,6 +2023,17 @@ defineExpose({
 .quiz-dot-item--wrong {
   border-color: #fca5a5;
   background: #fef2f2;
+}
+
+.quiz-dot-item--answered {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.quiz-dot-answered {
+  font-size: 0.85rem;
+  font-weight: 800;
 }
 
 .quiz-dot-num {

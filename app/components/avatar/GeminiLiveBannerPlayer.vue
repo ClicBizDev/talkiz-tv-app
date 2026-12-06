@@ -773,7 +773,6 @@ const buildToolDeclarations = () => {
                 questionNumber: { type: 'NUMBER', description: 'Question number from 1 to 5' },
                 result: {
                   type: 'STRING',
-                  enum: ['correct', 'partial', 'wrong'],
                   description: '"correct" (1 pt), "partial" (0.5 pt), or "wrong" (0 pt)',
                 },
                 topic: {
@@ -789,7 +788,7 @@ const buildToolDeclarations = () => {
             },
           },
         },
-        required: ['scorePercent', 'answers', 'feedbackSummary'],
+        required: ['scorePercent', 'feedbackSummary'],
       },
     },
   ]
@@ -1222,8 +1221,15 @@ const handleToolCall = async (toolCall) => {
           }
         }
       } else if (fnName === 'end_conversation') {
-        scheduleCloseAfterSpeech()
-        result = { status: 'closing_after_farewell', note: 'Say a brief goodbye sentence; the session will close automatically once you finish speaking.' }
+        if (quizActive.value && !quizResult.value) {
+          result = {
+            status: 'ignored_quiz_active',
+            note: 'Quiz is still active! Do NOT close the session — call finish_quiz instead to display the user score and announce it.',
+          }
+        } else {
+          scheduleCloseAfterSpeech()
+          result = { status: 'closing_after_farewell', note: 'Say a brief goodbye sentence; the session will close automatically once you finish speaking.' }
+        }
       }
     } catch (err) {
       result = { error: err?.message || 'Tool execution failed' }
@@ -1525,6 +1531,9 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
 
     ws.onclose = (evt) => {
       devLog('🔌 WebSocket closed', { code: evt?.code, reason: evt?.reason || '' })
+      if (setupCompleted && evt?.code && evt.code !== 1000 && evt.code !== 1005) {
+        console.warn('[GeminiLive] 🔌 Unexpected WebSocket close:', { code: evt.code, reason: evt.reason || '' })
+      }
       // If Gemini rejected the requested voice (or setup) before setupComplete, auto-retry once with safe fallback voice "Aoede"
       if (!setupCompleted && !retriedWithFallbackVoice && voiceToUse !== 'Aoede') {
         console.warn(`[GeminiLive] Setup closed before ready with voice "${voiceToUse}" (code=${evt?.code}, reason="${evt?.reason || ''}"). Retrying with fallback voice "Aoede"...`)
@@ -1538,6 +1547,26 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         errorMessage.value = `Voice setup error: ${evt.reason}`
       }
       if (bannerState.value === 'conversation' || bannerState.value === 'connecting') {
+        if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 4) {
+          const evaluatedSteps = quizSteps.value.filter((s) => ['correct', 'partial', 'wrong'].includes(s.status))
+          const pts = evaluatedSteps.reduce((acc, s) => {
+            if (s.status === 'correct') return acc + 1
+            if (s.status === 'partial') return acc + 0.5
+            return acc
+          }, 0)
+          const fallbackScore = evaluatedSteps.length > 0 ? Math.round((pts / evaluatedSteps.length) * 100) : 0
+          const tier = getMasteryTier(fallbackScore, isFr.value)
+          saveQuizScore(props.projectUid, fallbackScore)
+          quizResult.value = {
+            score: fallbackScore,
+            tier,
+            feedback: isFr.value
+              ? 'La connexion vocale s\'est coupée à la fin du quiz — voici ton score calculé sur tes réponses.'
+              : 'Voice connection dropped at the end of the quiz — here is your score based on your answers.',
+            missedMoments: [],
+          }
+          quizActive.value = false
+        }
         cleanupAndPersist()
       }
     }

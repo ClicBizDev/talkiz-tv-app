@@ -8,7 +8,7 @@
     >
       <div class="d-flex align-center ga-2 text-body-2 font-weight-medium">
         <v-icon size="18" color="primary">mdi-cast-connected</v-icon>
-        <span>📺 Mode TV actif (Code <strong>{{ tvRoomCode }}</strong>) — Choisissez une vidéo ci-dessous pour la diffuser sur la TV</span>
+        <span>{{ t('tvBanner.active', { code: tvRoomCode }) }}</span>
       </div>
       <v-btn
         size="x-small"
@@ -18,7 +18,7 @@
         class="text-none font-weight-bold"
         @click="disconnectRemote(supabase)"
       >
-        Déconnecter
+        {{ t('tvBanner.disconnect') }}
       </v-btn>
     </div>
 
@@ -29,81 +29,17 @@
 
     <!-- ==================== PUBLIC LANDING PAGE (LOGGED OUT) ==================== -->
     <template v-else-if="!authStore.isAuthenticated">
-      <!-- Hero Section (URL bar is in the white top header above) -->
-      <div class="landing-hero text-center w-100 mt-3 mt-sm-6 mt-md-8 mb-6 mb-sm-8 px-1" style="max-width: 720px;">
-        <h1 class="hero-headline mb-3 mb-sm-4">
-          Have a voice chat with a YouTube video
-        </h1>
-
-        <p class="hero-subtitle mx-auto mb-3" style="max-width: 520px;">
-          {{ t('home.welcomeSubtitleBefore') }}
-          <span class="inline-plus-btn" aria-hidden="true">+</span>.
-        </p>
-
-        <div class="text-caption text-grey-darken-1">
-          {{ t('home.freeToStart') }}
-        </div>
-
-        <v-alert
-          v-if="errorMsg"
-          type="error"
-          variant="tonal"
-          density="compact"
-          closable
-          class="mt-4 mx-auto text-left"
-          style="max-width: 520px;"
-          @click:close="errorMsg = ''"
-        >
-          {{ errorMsg }}
-        </v-alert>
-      </div>
-
-      <!-- 10 Most Recent Scraped Videos -->
-      <div v-if="recentVideos.length > 0" class="w-100 mt-2 mb-8" style="max-width: 1180px;">
-        <div class="d-flex align-center justify-space-between mb-3 px-1">
-          <h2 class="text-subtitle-1 font-weight-bold" style="color: #0f172a;">
-            {{ t('home.recentVideosTitle') }}
-          </h2>
-        </div>
-
-        <v-row dense>
-          <v-col
-            v-for="vid in recentVideos"
-            :key="vid.videoId"
-            cols="12"
-            sm="6"
-            md="4"
-            lg="3"
-            class="pa-2"
-          >
-            <v-card
-              class="recent-video-card h-100 d-flex flex-column rounded-xl overflow-hidden"
-              elevation="1"
-              @click="selectRecentVideoAsGuest(vid)"
-            >
-              <div class="recent-thumb-wrapper">
-                <img
-                  :src="vid.thumbnail"
-                  :alt="vid.title"
-                  loading="lazy"
-                  class="recent-thumb-img"
-                />
-                <div class="recent-play-overlay">
-                  <v-icon color="white" size="34">mdi-play-circle</v-icon>
-                </div>
-              </div>
-              <div class="pa-3 d-flex flex-column flex-grow-1 justify-space-between">
-                <div class="recent-video-title font-weight-semibold mb-2">
-                  {{ vid.title }}
-                </div>
-                <div v-if="vid.createdAt" class="text-caption text-grey-darken-1">
-                  {{ formatVideoDate(vid.createdAt) }}
-                </div>
-              </div>
-            </v-card>
-          </v-col>
-        </v-row>
-      </div>
+      <PublicLanding
+        v-model:youtubeUrl="youtubeUrl"
+        :errorMsg="errorMsg"
+        :recentVideos="recentVideos"
+        :signingIn="signingInGuest"
+        :isProcessing="processing"
+        @clear-error="errorMsg = ''"
+        @submit-url="handleGuestSubmit"
+        @select-video="selectRecentVideoAsGuest"
+        @sign-in="triggerGoogleSignIn"
+      />
     </template>
 
     <!-- ==================== AUTHENTICATED WORKSPACE ==================== -->
@@ -250,12 +186,12 @@
                         <v-icon size="15" color="white">mdi-delete-outline</v-icon>
                       </button>
                       <span
-                        v-if="getProjectMastery(v.proj_uid)"
+                        v-if="getProjectMastery(v.proj_uid, locale === 'fr')"
                         class="mastery-thumb-badge"
-                        :style="{ backgroundColor: getProjectMastery(v.proj_uid).bestTier.pillBg }"
-                        :title="getProjectMastery(v.proj_uid).bestTier.label"
+                        :style="{ backgroundColor: getProjectMastery(v.proj_uid, locale === 'fr').bestTier.pillBg }"
+                        :title="getProjectMastery(v.proj_uid, locale === 'fr').bestTier.label"
                       >
-                        {{ getProjectMastery(v.proj_uid).bestTier.icon }} {{ getProjectMastery(v.proj_uid).bestScore }}%
+                        {{ getProjectMastery(v.proj_uid, locale === 'fr').bestTier.icon }} {{ getProjectMastery(v.proj_uid, locale === 'fr').bestScore }}%
                       </span>
                     </div>
                     <div class="sidebar-video-title">
@@ -362,12 +298,12 @@
                     <v-icon size="16" color="white">mdi-delete-outline</v-icon>
                   </button>
                   <span
-                    v-if="getProjectMastery(v.proj_uid)"
+                    v-if="getProjectMastery(v.proj_uid, locale === 'fr')"
                     class="mastery-thumb-badge"
-                    :style="{ backgroundColor: getProjectMastery(v.proj_uid).bestTier.pillBg }"
-                    :title="getProjectMastery(v.proj_uid).bestTier.label"
+                    :style="{ backgroundColor: getProjectMastery(v.proj_uid, locale === 'fr').bestTier.pillBg }"
+                    :title="getProjectMastery(v.proj_uid, locale === 'fr').bestTier.label"
                   >
-                    {{ getProjectMastery(v.proj_uid).bestTier.icon }} {{ getProjectMastery(v.proj_uid).bestScore }}%
+                    {{ getProjectMastery(v.proj_uid, locale === 'fr').bestTier.icon }} {{ getProjectMastery(v.proj_uid, locale === 'fr').bestScore }}%
                   </span>
                 </div>
                 <div class="pa-3 d-flex flex-column flex-grow-1 justify-space-between">
@@ -467,6 +403,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useVideosStore } from '../../stores/videos'
 import videoService from '../services/video.service.js'
 import VideoPlayerCard from '../components/video/VideoPlayerCard.vue'
+import PublicLanding from '../components/landing/PublicLanding.vue'
 import { useQuizMastery } from '../composables/useQuizMastery.js'
 import { useTvRemote } from '../composables/useTvRemote.js'
 
@@ -477,7 +414,7 @@ const authStore = useAuthStore()
 const videosStore = useVideosStore()
 const { getProjectMastery } = useQuizMastery()
 const { tvRoomCode, isTvConnected, normalizeTvCode, getSavedTvCode, connectRemoteToTv, disconnectRemote } = useTvRemote()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const initializingAuth = ref(true)
 const signingInGuest = ref(false)
@@ -592,7 +529,7 @@ const formatVideoDate = (rawDate) => {
   try {
     const d = new Date(rawDate)
     if (Number.isNaN(d.getTime())) return ''
-    return new Intl.DateTimeFormat('en-US', {
+    return new Intl.DateTimeFormat(locale.value === 'fr' ? 'fr-FR' : 'en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -899,6 +836,16 @@ watch(
       await videosStore.fetchRecentVideos(10)
     }
   }
+)
+
+watch(
+  [locale, () => videosStore.activeVideo],
+  () => {
+    if (typeof document !== 'undefined' && !videosStore.activeVideo) {
+      document.title = t('meta.homeTitle')
+    }
+  },
+  { immediate: true }
 )
 
 onMounted(async () => {

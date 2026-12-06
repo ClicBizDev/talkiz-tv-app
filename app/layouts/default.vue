@@ -107,14 +107,14 @@
               <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.87-3c-1.08.72-2.45 1.16-4.06 1.16-3.06 0-5.66-1.87-6.63-4.52l-4.09 3.17C3.25 21.31 7.31 24 12 24z"/>
             </svg>
             <span class="header-google-label-full">{{ t('nav.signInGoogle') }}</span>
-            <span class="header-google-label-short">Sign in</span>
+            <span class="header-google-label-short">{{ t('nav.signInShort') }}</span>
           </button>
         </div>
 
         <!-- Right: Credits counter + TV button + Recharge + Account icon (when logged in) -->
         <div v-else class="d-flex align-center ga-1 ga-sm-2 flex-shrink-0">
           <!-- Mode TV / Cast button -->
-          <v-tooltip :text="isTvConnected ? `Connecté à la TV (${tvRoomCode})` : 'Mode TV / Second Écran (/tv)'" location="bottom">
+          <v-tooltip :text="isTvConnected ? t('nav.tvConnectedTooltip', { code: tvRoomCode }) : t('nav.tvModeTooltip')" location="bottom">
             <template #activator="{ props: tooltipProps }">
               <v-btn
                 v-bind="tooltipProps"
@@ -199,22 +199,22 @@
           <v-avatar size="34" color="#eff6ff">
             <v-icon size="20" color="#2196F3">mdi-television</v-icon>
           </v-avatar>
-          <span>Mode TV / Second Écran</span>
+          <span>{{ t('tvDialog.title') }}</span>
         </v-card-title>
 
         <v-card-text class="px-1 pt-2 pb-3 text-body-2 text-grey-darken-2" style="line-height: 1.5;">
           <template v-if="isTvConnected">
             <v-alert type="success" variant="tonal" density="compact" class="mb-3">
-              Connecté à l’écran TV (Code <strong>{{ tvRoomCode }}</strong>). Votre téléphone pilote la lecture et l’assistant vocal reste ici.
+              {{ t('tvDialog.connectedNotice', { code: tvRoomCode }) }}
             </v-alert>
           </template>
           <template v-else>
             <p class="mb-3">
-              Ouvrez <strong>{{ tvPageUrlDisplay }}</strong> sur votre TV ou ordinateur, puis saisissez le code à 4 caractères affiché à l’écran :
+              {{ t('tvDialog.instructionsBefore') }}<strong>{{ tvPageUrlDisplay }}</strong>{{ t('tvDialog.instructionsAfter') }}
             </p>
             <v-text-field
               v-model="tvCodeInput"
-              label="Code TV (ex: A7K2)"
+              :label="t('tvDialog.codeLabel')"
               placeholder="A7K2"
               maxlength="4"
               variant="outlined"
@@ -241,12 +241,12 @@
             rel="noopener noreferrer"
           >
             <v-icon start size="16">mdi-open-in-new</v-icon>
-            Ouvrir l'écran TV (/tv)
+            {{ t('tvDialog.openTvScreen') }}
           </v-btn>
 
           <div class="d-flex align-center ga-2">
             <v-btn variant="text" color="grey-darken-1" class="text-none" @click="showTvDialog = false">
-              Fermer
+              {{ t('tvDialog.close') }}
             </v-btn>
             <v-btn
               v-if="isTvConnected"
@@ -256,7 +256,7 @@
               class="text-none font-weight-bold px-4"
               @click="handleDisconnectTv"
             >
-              Déconnecter
+              {{ t('tvDialog.disconnect') }}
             </v-btn>
             <v-btn
               v-else
@@ -269,7 +269,7 @@
               :disabled="tvCodeInput.length !== 4 || tvConnecting"
               @click="submitTvCode"
             >
-              Connecter la TV
+              {{ t('tvDialog.connect') }}
             </v-btn>
           </div>
         </v-card-actions>
@@ -278,7 +278,10 @@
 
     <v-main class="d-flex flex-column" style="background: #DCEBFE; min-height: 100vh;">
       <!-- Mobile / Small Tablet URL Bar attached directly under the white header (< 960px / md) -->
-      <div class="mobile-url-subbar d-flex d-md-none align-center ga-2 px-3 py-2">
+      <div
+        v-if="authStore.isAuthenticated || route.path !== '/'"
+        class="mobile-url-subbar d-flex d-md-none align-center ga-2 px-3 py-2"
+      >
         <div class="header-yt-pill flex-grow-1 d-flex align-center">
           <input
             v-model="videosStore.youtubeUrlInput"
@@ -348,6 +351,25 @@
             <NuxtLink to="/cgu" class="legal-link">{{ t('footer.terms') }}</NuxtLink>
             <NuxtLink to="/confidentialite" class="legal-link">{{ t('footer.privacy') }}</NuxtLink>
             <NuxtLink to="/mentions-legales" class="legal-link">{{ t('footer.legal') }}</NuxtLink>
+            <span class="d-inline-flex align-center ga-1 ml-1" style="color: #94a3b8;">
+              <button
+                type="button"
+                class="footer-lang-btn"
+                :class="{ 'footer-lang-btn--active': locale === 'fr' }"
+                @click="setLocale('fr')"
+              >
+                FR
+              </button>
+              <span>/</span>
+              <button
+                type="button"
+                class="footer-lang-btn"
+                :class="{ 'footer-lang-btn--active': locale === 'en' }"
+                @click="setLocale('en')"
+              >
+                EN
+              </button>
+            </span>
           </div>
         </div>
         <div class="mt-2 mx-auto" style="font-size: 11px; color: #94a3b8; max-width: 720px; line-height: 1.45;">
@@ -371,10 +393,11 @@ import { useTvRemote } from '../composables/useTvRemote.js'
 const PENDING_URL_KEY = 'talkiz_pending_youtube_url'
 
 const supabase = useSupabaseClient()
+const route = useRoute()
 const authStore = useAuthStore()
 const videosStore = useVideosStore()
 const { startGoogleSignIn } = useGoogleDirectAuth()
-const { t } = useI18n()
+const { t, locale, setLocale } = useI18n()
 const {
   tvRoomCode,
   isTvConnected,
@@ -471,7 +494,6 @@ const goHome = () => {
 }
 
 const submitHeaderUrl = () => {
-  const route = useRoute()
   if (route.path !== '/') {
     navigateTo('/')
   }
@@ -486,7 +508,6 @@ onMounted(() => {
     if (event === 'SIGNED_OUT' || !session) {
       authStore.clearUser()
       videosStore.clearActiveVideo()
-      const route = useRoute()
       const publicPaths = ['/', '/login', '/cgu', '/confidentialite', '/mentions-legales']
       if (!publicPaths.includes(route.path) && !route.path.startsWith('/auth')) {
         navigateTo('/')
@@ -648,6 +669,21 @@ onUnmounted(() => {
 .legal-link:hover {
   color: #2196F3;
   text-decoration: underline;
+}
+
+.footer-lang-btn {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  font-size: inherit;
+  font-weight: 600;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.footer-lang-btn--active,
+.footer-lang-btn:hover {
+  color: #2196F3;
 }
 
 .header-google-btn {

@@ -76,12 +76,14 @@
               <span class="quiz-target-icon" aria-hidden="true">🎯</span>
               <span>{{ isFr ? 'Tester mon savoir (Quiz 5 questions)' : 'Test my knowledge (5-question quiz)' }}</span>
             </span>
-            <span
-              v-if="savedMastery"
-              class="quiz-saved-pill"
-              :style="{ backgroundColor: savedMastery.bestTier.pillBg }"
-            >
-              {{ savedMastery.bestTier.icon }} {{ savedMastery.bestScore }}%
+            <span v-if="savedMastery" class="quiz-saved-wrap">
+              <span class="quiz-saved-caption">{{ isFr ? 'Dernier score' : 'Last score' }}</span>
+              <span
+                class="quiz-saved-pill"
+                :style="{ backgroundColor: savedMastery.tier.pillBg }"
+              >
+                {{ savedMastery.tier.icon }} {{ savedMastery.lastScore }}%
+              </span>
             </span>
           </button>
         </div>
@@ -162,6 +164,7 @@
           <span v-if="step.status === 'correct'">🟢</span>
           <span v-else-if="step.status === 'partial'">🟡</span>
           <span v-else-if="step.status === 'wrong'">🔴</span>
+          <span v-else-if="step.status === 'answered'" class="quiz-dot-answered">✓</span>
           <span v-else class="quiz-dot-num">{{ i + 1 }}</span>
         </div>
       </div>
@@ -468,6 +471,7 @@ let isExternalMediaPlaying = false
 let hasSavedConversation = false
 let setupCompleted = false
 let retriedWithFallbackVoice = false
+let quizReconnectAttempts = 0
 let pendingSeekSeconds = null
 let pendingSeekFallbackTimer = null
 let turnCompletedForPendingSeek = false
@@ -1025,6 +1029,7 @@ const handleCapturedPcmChunk = (input) => {
     ) {
       // Show thinking animation while Gemini processes the user's utterance
       speakerState.value = 'thinking'
+      markCurrentQuizStepAnswered()
       userSpokeSinceLastTurn = false
       devLog('💭 State -> thinking (user stopped speaking)')
       // Safety watchdog: if it was only brief ambient noise and Gemini sends nothing within 3.5s, return to listening
@@ -1285,6 +1290,18 @@ const isQuizClarificationTurn = (userText = '', aiText = '') => {
   return false
 }
 
+const markCurrentQuizStepAnswered = () => {
+  if (!quizActive.value || quizAnsweredCount.value >= 5) return
+  const userText = currentUserTranscript.trim()
+  if (!userText || isQuizClarificationTurn(userText, '')) return
+  const idx = quizAnsweredCount.value
+  if (quizSteps.value[idx]?.status === 'pending') {
+    const updated = [...quizSteps.value]
+    updated[idx] = { ...updated[idx], status: 'answered' }
+    quizSteps.value = updated
+  }
+}
+
 const handleServerMessage = async (rawData) => {
   let text = ''
   try {
@@ -1318,6 +1335,10 @@ const handleServerMessage = async (rawData) => {
       sendTextTurn('Greet the user very briefly in 1 short sentence (e.g. "Bonjour, quelle est votre question sur cette vidéo ?" or "Hi! What would you like to know about this video?") WITHOUT mentioning or repeating the title of the video.')
     }
     return
+  }
+
+  if (msg.goAway) {
+    devLog('⚠️ Gemini GoAway received:', JSON.stringify(msg.goAway))
   }
 
   if (msg.usageMetadata) {
@@ -1365,6 +1386,7 @@ const handleServerMessage = async (rawData) => {
     currentUserTranscript += sc.inputTranscription.text
   }
   if (sc.outputTranscription?.text && !suppressPostToolAudioUntilTurnComplete) {
+    markCurrentQuizStepAnswered()
     currentAiTranscript += sc.outputTranscription.text
     if (props.hasEmbeddedYoutubePlayer) {
       const detected = extractTimestampsFromText(currentAiTranscript)
@@ -1382,6 +1404,7 @@ const handleServerMessage = async (rawData) => {
   if (sc.modelTurn?.parts) {
     for (const part of sc.modelTurn.parts) {
       if (part.inlineData?.mimeType?.startsWith('audio/') && part.inlineData?.data) {
+        markCurrentQuizStepAnswered()
         enqueuePcm24kAudio(part.inlineData.data)
       }
     }
@@ -1397,14 +1420,21 @@ const handleServerMessage = async (rawData) => {
       devLog('🧑 USER:', lastUserText)
       transcriptEntries.push({ role: 'user', content: lastUserText })
       currentUserTranscript = ''
-      if (quizActive.value && quizAnsweredCount.value < 5 && !isQuizClarificationTurn(lastUserText, lastAiText)) {
+      if (quizActive.value && quizAnsweredCount.value < 5) {
         const idx = quizAnsweredCount.value
         const updated = [...quizSteps.value]
-        if (updated[idx] && updated[idx].status === 'pending') {
-          updated[idx] = { ...updated[idx], status: inferQuizStepStatus(lastUserText, lastAiText) }
-          quizSteps.value = updated
+        if (isQuizClarificationTurn(lastUserText, lastAiText)) {
+          if (updated[idx] && updated[idx].status === 'answered') {
+            updated[idx] = { ...updated[idx], status: 'pending' }
+            quizSteps.value = updated
+          }
+        } else {
+          if (updated[idx] && (updated[idx].status === 'pending' || updated[idx].status === 'answered')) {
+            updated[idx] = { ...updated[idx], status: inferQuizStepStatus(lastUserText, lastAiText) }
+            quizSteps.value = updated
+          }
+          quizAnsweredCount.value = idx + 1
         }
-        quizAnsweredCount.value = idx + 1
       }
     }
     if (lastAiText) {
@@ -1530,13 +1560,14 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
     }
 
     ws.onclose = (evt) => {
-      devLog('🔌 WebSocket closed', { code: evt?.code, reason: evt?.reason || '' })
+      const closeInfo = `code=${evt?.code} reason="${evt?.reason || ''}"`
+      devLog('🔌 WebSocket closed ' + closeInfo)
       if (setupCompleted && evt?.code && evt.code !== 1000 && evt.code !== 1005) {
-        console.warn('[GeminiLive] 🔌 Unexpected WebSocket close:', { code: evt.code, reason: evt.reason || '' })
+        console.warn('[GeminiLive] 🔌 Unexpected WebSocket close: ' + closeInfo)
       }
       // If Gemini rejected the requested voice (or setup) before setupComplete, auto-retry once with safe fallback voice "Aoede"
       if (!setupCompleted && !retriedWithFallbackVoice && voiceToUse !== 'Aoede') {
-        console.warn(`[GeminiLive] Setup closed before ready with voice "${voiceToUse}" (code=${evt?.code}, reason="${evt?.reason || ''}"). Retrying with fallback voice "Aoede"...`)
+        console.warn(`[GeminiLive] Setup closed before ready with voice "${voiceToUse}" (${closeInfo}). Retrying with fallback voice "Aoede"...`)
         retriedWithFallbackVoice = true
         ws = null
         bannerState.value = 'initial'
@@ -1545,6 +1576,36 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
       }
       if (!setupCompleted && evt?.reason) {
         errorMessage.value = `Voice setup error: ${evt.reason}`
+      }
+      if (
+        setupCompleted &&
+        evt?.code &&
+        evt.code !== 1000 &&
+        evt.code !== 1005 &&
+        quizActive.value &&
+        !quizResult.value &&
+        quizAnsweredCount.value < 5 &&
+        quizReconnectAttempts < 1
+      ) {
+        quizReconnectAttempts += 1
+        const nextQ = Math.min(5, quizAnsweredCount.value + 1)
+        const priorQuestions = transcriptEntries
+          .filter((e) => e.role === 'assistant')
+          .slice(-4)
+          .map((e) => e.content.slice(0, 160))
+          .join(' | ')
+        const resumePrompt = isFr.value
+          ? `La connexion vocale vient d'être rétablie pendant le Quiz Savoir en 5 questions. Nous en sommes à la Question ${nextQ}/5.${priorQuestions ? ` Échanges précédents déjà posés (ne pas répéter) : ${priorQuestions}.` : ''} Sans salutation ni redémarrage depuis la Question 1, pose directement UNIQUEMENT la Question ${nextQ} et attends ma réponse en silence. N'appelle finish_quiz qu'après ma réponse à la Question 5.`
+          : `The voice connection just reconnected during the 5-question Knowledge Quiz. We are on Question ${nextQ}/5.${priorQuestions ? ` Previous turns already covered (do not repeat): ${priorQuestions}.` : ''} Do NOT greet or restart from Question 1 — ask ONLY Question ${nextQ} directly and wait silently for my answer. Call finish_quiz only after my 5th answer.`
+        devLog(`🔄 Auto-reconnecting quiz at Question ${nextQ}/5...`)
+        clearThinkingWatchdog()
+        clearIdleSilenceTimer()
+        stopMicCapture()
+        stopScheduledAudio()
+        ws = null
+        bannerState.value = 'initial'
+        startSession(resumePrompt)
+        return
       }
       if (bannerState.value === 'conversation' || bannerState.value === 'connecting') {
         if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 4) {
@@ -1720,6 +1781,7 @@ const startQuizSession = () => {
   quizResult.value = null
   quizSteps.value = createEmptyQuizSteps()
   quizAnsweredCount.value = 0
+  quizReconnectAttempts = 0
   timestampActions.value = []
   quizActive.value = true
   const prompt = isFr.value ? QUIZ_START_PROMPT_FR : QUIZ_START_PROMPT_EN
@@ -1992,6 +2054,22 @@ defineExpose({
 .quiz-target-icon {
   font-size: 1rem;
   flex-shrink: 0;
+}
+
+.quiz-saved-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.quiz-saved-caption {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .quiz-saved-pill {

@@ -158,13 +158,13 @@
           v-for="(step, i) in quizSteps"
           :key="i"
           class="quiz-dot-item"
-          :class="`quiz-dot-item--${step.status}`"
+          :class="`quiz-dot-item--${(step.status === 'pending' && i === quizAnsweredCount) ? 'answered' : step.status}`"
           :title="step.topic || `${isFr ? 'Question' : 'Question'} ${i + 1}`"
         >
           <span v-if="step.status === 'correct'">🟢</span>
           <span v-else-if="step.status === 'partial'">🟡</span>
           <span v-else-if="step.status === 'wrong'">🔴</span>
-          <span v-else-if="step.status === 'answered'" class="quiz-dot-answered">✓</span>
+          <span v-else-if="step.status === 'answered' || (step.status === 'pending' && i === quizAnsweredCount)" class="quiz-dot-answered">✓</span>
           <span v-else class="quiz-dot-num">{{ i + 1 }}</span>
         </div>
       </div>
@@ -1047,7 +1047,7 @@ const handleCapturedPcmChunk = (input) => {
   const b64 = float32ToInt16Base64(input)
   ws.send(JSON.stringify({
     realtimeInput: {
-      mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: b64 }],
+      audio: { mimeType: 'audio/pcm;rate=16000', data: b64 },
     },
   }))
 }
@@ -1280,11 +1280,20 @@ const inferQuizStepStatus = (userText = '', aiText = '') => {
 }
 
 const isQuizClarificationTurn = (userText = '', aiText = '') => {
-  if (/\b(tu disais quoi|r[ée]p[èe]te|r[ée]p[ée]ter|comment\s*\?|pardon|quoi\s*\?|quel(le)?\s+(pays|question|vid[ée]o|sujet)|repeat|what did you say|say that again|come again)(?!\w)/i.test(userText)) {
+  if (/\b(tu disais quoi|r[ée]p[èe]te|r[ée]p[ée]ter|comment\s*\?|pardon|quoi\s*\?|quel(le)?\s+(pays|question|vid[ée]o|sujet)|tu n['’]as pas fini|repeat|what did you say|say that again|come again)(?!\w)/i.test(userText)) {
     return true
   }
   const cleanAi = String(aiText || '').trim()
-  if (cleanAi.length < 35 && !/\b(bravo|exact|correct|presque|non|faux|dommage|score|question\s+[2-5])\b/i.test(cleanAi)) {
+  if (!cleanAi) return false
+  if (/(pourriez-vous r[ée]p[ée]ter|je n['’]ai pas (bien )?entendu|je vous [ée]coute|je repose la question|je r[ée]p[èe]te la question|excusez-moi|could you repeat|didn'?t (quite )?catch|i'?m listening|let me repeat)/i.test(cleanAi)) {
+    return true
+  }
+  const hasEvalCue = /\b(bravo|exact|correct|presque|en partie|ce n['’]est pas|non\b|faux|incorrect|dommage|score|question\s+[2-5])\b/i.test(cleanAi)
+  if (cleanAi.length < 35 && !hasEvalCue) {
+    return true
+  }
+  const userWords = String(userText || '').trim().split(/\s+/).filter(Boolean)
+  if (userWords.length <= 2 && !hasEvalCue) {
     return true
   }
   return false
@@ -1376,6 +1385,12 @@ const handleServerMessage = async (rawData) => {
 
   if (sc.interrupted) {
     devLog('⚡ Agent INTERRUPTED by user/audio')
+    if (currentAiTranscript.trim()) {
+      const partialAi = currentAiTranscript.trim()
+      devLog('🤖 AI (interrupted):', partialAi)
+      transcriptEntries.push({ role: 'assistant', content: partialAi })
+      currentAiTranscript = ''
+    }
     suppressPostToolAudioUntilTurnComplete = false
     stopScheduledAudio()
     speakerState.value = 'listening'
@@ -1542,6 +1557,12 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           contextWindowCompression: {
             slidingWindow: {},
           },
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+              silenceDurationMs: 1200,
+            },
+          },
           inputAudioTranscription: {},
           outputAudioTranscription: {},
           systemInstruction: {
@@ -1585,9 +1606,14 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         quizActive.value &&
         !quizResult.value &&
         quizAnsweredCount.value < 5 &&
-        quizReconnectAttempts < 1
+        quizReconnectAttempts < 2
       ) {
         quizReconnectAttempts += 1
+        if (quizSteps.value[quizAnsweredCount.value]?.status === 'answered') {
+          const resetSteps = [...quizSteps.value]
+          resetSteps[quizAnsweredCount.value] = { ...resetSteps[quizAnsweredCount.value], status: 'pending' }
+          quizSteps.value = resetSteps
+        }
         const nextQ = Math.min(5, quizAnsweredCount.value + 1)
         const priorQuestions = transcriptEntries
           .filter((e) => e.role === 'assistant')
@@ -1686,11 +1712,15 @@ const cleanupAndPersist = async () => {
 
   // Flush any in-progress partial transcripts
   if (currentUserTranscript.trim()) {
-    transcriptEntries.push({ role: 'user', content: currentUserTranscript.trim() })
+    const flushedUser = currentUserTranscript.trim()
+    devLog('🧑 USER (flushed):', flushedUser)
+    transcriptEntries.push({ role: 'user', content: flushedUser })
     currentUserTranscript = ''
   }
   if (currentAiTranscript.trim()) {
-    transcriptEntries.push({ role: 'assistant', content: currentAiTranscript.trim() })
+    const flushedAi = currentAiTranscript.trim()
+    devLog('🤖 AI (flushed):', flushedAi)
+    transcriptEntries.push({ role: 'assistant', content: flushedAi })
     currentAiTranscript = ''
   }
 

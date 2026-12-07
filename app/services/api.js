@@ -2,18 +2,22 @@ import axios from 'axios'
 
 let cachedApiUrl = ''
 
+const normalizeApiHost = (url) => String(url || '').replace(/https?:\/\/(www\.)?talkiz\.yt\b/i, 'https://talkiz.tv')
+
 const getHost = () => {
     if (cachedApiUrl) return cachedApiUrl
+    let rawUrl = ''
     try {
         const config = useRuntimeConfig()
-        cachedApiUrl = config.public.API_URL
+        rawUrl = config.public.API_URL
     } catch {
         if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-            cachedApiUrl = 'http://localhost:3092/api'
+            rawUrl = 'http://localhost:3092/api'
         } else {
-            cachedApiUrl = 'https://talkiz.tv/api'
+            rawUrl = 'https://talkiz.tv/api'
         }
     }
+    cachedApiUrl = normalizeApiHost(rawUrl)
     return cachedApiUrl
 }
 
@@ -84,7 +88,7 @@ export function apiClient() {
                         isHandlingAuthRedirect = true
                         console.warn(`[API] Session Supabase expirée (401 sur ${reqUrl}), déconnexion...`)
                         setAccessToken('')
-                        await supabase.auth.signOut().catch(() => {})
+                        await supabase.auth.signOut().catch(() => { })
                         if (window.location.pathname !== '/login') {
                             window.location.href = '/login?expired=1'
                         } else {

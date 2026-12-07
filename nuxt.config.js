@@ -1,5 +1,10 @@
 import { defineNuxtConfig } from 'nuxt/config'
 
+const normalizeTalkizTvUrl = (url, fallback) => {
+    const val = (url || fallback || '').trim()
+    return val.replace(/https?:\/\/(www\.)?talkiz\.yt\b/i, 'https://talkiz.tv')
+}
+
 export default defineNuxtConfig({
     compatibilityDate: '2024-04-03',
     future: {
@@ -64,8 +69,8 @@ export default defineNuxtConfig({
 
     runtimeConfig: {
         public: {
-            API_URL: process.env.NUXT_PUBLIC_API_URL || 'http://localhost:3091/api',
-            SHARE_BASE_URL: process.env.NUXT_PUBLIC_SHARE_BASE_URL || 'https://talkiz.tv',
+            API_URL: normalizeTalkizTvUrl(process.env.NUXT_PUBLIC_API_URL, 'http://localhost:3091/api'),
+            SHARE_BASE_URL: normalizeTalkizTvUrl(process.env.NUXT_PUBLIC_SHARE_BASE_URL, 'https://talkiz.tv'),
             GOOGLE_CLIENT_ID: process.env.NUXT_PUBLIC_GOOGLE_CLIENT_ID || '988269406868-6badi1h6s7la5k8bje0mtkefkvs8peu6.apps.googleusercontent.com',
             STRIPE_LINK_STANDARD: process.env.NUXT_PUBLIC_STRIPE_LINK_STANDARD || '',
             STRIPE_LINK_PACK_5H: process.env.NUXT_PUBLIC_STRIPE_LINK_PACK_5H || process.env.NUXT_PUBLIC_STRIPE_LINK_STARTER || '',

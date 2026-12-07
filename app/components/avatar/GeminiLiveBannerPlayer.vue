@@ -735,9 +735,9 @@ VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
 - Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
   1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
-  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question.
+  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. "Question 2 :", "Question 3 :", "Question 4 :", "Question 5 :") so you and the user always stay in sync.
   3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
-  4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) FIRST (BEFORE speaking your congratulations or score) with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser), then warmly announce their score and level ONCE in 2 short sentences and NEVER repeat the summary.`
+  4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) FIRST (BEFORE speaking), with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser). Then, in ONE single warm reply: (a) first give brief spoken feedback/correction on their answer to Question 5 ("Bravo ! ..." / "Presque ! ..." / "En fait, ..."), AND (b) warmly announce their final score and level ONCE in 1-2 short sentences. NEVER skip the Question 5 feedback and NEVER repeat the summary.`
 
   if (useRag.value) {
     prompt += `
@@ -1235,7 +1235,7 @@ const handleToolCall = async (toolCall) => {
             recommendedAction: tier.action,
             note: alreadySpokeSummary
               ? 'The visual Mastery Score Card is now displayed. You ALREADY announced the score and summary — DO NOT repeat it! Reply at most with 2 words (e.g. "À toi !") or nothing.'
-              : 'The visual Mastery Score Card is now displayed on screen. Announce the score and level warmly ONCE in 2 short sentences without reading raw URLs.',
+              : 'The visual Mastery Score Card is now displayed on screen. First briefly give feedback/correction on the user\'s answer to Question 5 in 1 sentence, then warmly announce their final score and level ONCE in 1-2 short sentences without reading raw URLs.',
           }
         }
       } else if (fnName === 'end_conversation') {
@@ -1310,6 +1310,16 @@ const isQuizClarificationTurn = (userText = '', aiText = '') => {
     return true
   }
   return false
+}
+
+const detectNextQuestionNumberFromAi = (aiText = '') => {
+  const txt = String(aiText || '')
+  if (/\b(question\s*5|cinqui[èe]me\s+question|5[eè]me\s+question|5e\s+question|derni[èe]re\s+question|fifth\s+question|final\s+question|last\s+question)\b/i.test(txt)) return 5
+  if (/\b(question\s*4|quatri[èe]me\s+question|4[eè]me\s+question|4e\s+question|fourth\s+question)\b/i.test(txt)) return 4
+  if (/\b(question\s*3|troisi[èe]me\s+question|3[eè]me\s+question|3e\s+question|third\s+question)\b/i.test(txt)) return 3
+  if (/\b(question\s*2|deuxi[èe]me\s+question|seconde\s+question|2[eè]me\s+question|2e\s+question|second\s+question)\b/i.test(txt)) return 2
+  if (/\b(question\s*1|premi[èe]re\s+question|1[eè]re\s+question|1re\s+question|first\s+question)\b/i.test(txt)) return 1
+  return null
 }
 
 const markCurrentQuizStepAnswered = () => {
@@ -1457,11 +1467,34 @@ const handleServerMessage = async (rawData) => {
             quizSteps.value = updated
           }
         } else {
-          if (updated[idx] && (updated[idx].status === 'pending' || updated[idx].status === 'answered')) {
-            updated[idx] = { ...updated[idx], status: inferQuizStepStatus(lastUserText, lastAiText) }
-            quizSteps.value = updated
+          const nextQFromAi = detectNextQuestionNumberFromAi(lastAiText)
+          if (nextQFromAi !== null) {
+            const targetCount = Math.max(0, Math.min(5, nextQFromAi - 1))
+            if (targetCount === idx) {
+              if (updated[idx] && updated[idx].status === 'answered') {
+                updated[idx] = { ...updated[idx], status: 'pending' }
+                quizSteps.value = updated
+              }
+            } else if (targetCount > idx) {
+              if (updated[idx] && (updated[idx].status === 'pending' || updated[idx].status === 'answered')) {
+                updated[idx] = { ...updated[idx], status: inferQuizStepStatus(lastUserText, lastAiText) }
+              }
+              quizSteps.value = updated
+              quizAnsweredCount.value = targetCount
+            } else {
+              if (updated[targetCount] && updated[targetCount].status !== 'pending') {
+                updated[targetCount] = { ...updated[targetCount], status: 'pending' }
+                quizSteps.value = updated
+              }
+              quizAnsweredCount.value = targetCount
+            }
+          } else {
+            if (updated[idx] && (updated[idx].status === 'pending' || updated[idx].status === 'answered')) {
+              updated[idx] = { ...updated[idx], status: inferQuizStepStatus(lastUserText, lastAiText) }
+              quizSteps.value = updated
+            }
+            quizAnsweredCount.value = idx + 1
           }
-          quizAnsweredCount.value = idx + 1
         }
       }
     }

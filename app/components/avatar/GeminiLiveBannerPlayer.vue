@@ -136,16 +136,16 @@
 
     <!-- Live 5-Question Quiz Tracker -->
     <div
-      v-if="hasSessionStarted && quizActive && !quizResult"
+      v-if="(hasSessionStarted && quizActive) || quizResult"
       class="quiz-live-box"
       @click.stop
     >
       <div class="quiz-live-header">
         <span class="quiz-live-title">
-          🎯 {{ isFr ? `Quiz savoir — Question ${currentQuizQuestionNum}/5` : `Knowledge Quiz — Question ${currentQuizQuestionNum}/5` }}
+          🎯 {{ quizResult ? (isFr ? 'Quiz savoir — Terminé' : 'Knowledge Quiz — Completed') : (isFr ? `Quiz savoir — Question ${currentQuizQuestionNum}/5` : `Knowledge Quiz — Question ${currentQuizQuestionNum}/5`) }}
         </span>
         <button
-          v-if="hasEmbeddedYoutubePlayer"
+          v-if="hasEmbeddedYoutubePlayer && !quizResult"
           type="button"
           class="quiz-hint-btn"
           @click.stop="requestVideoHint"
@@ -158,13 +158,13 @@
           v-for="(step, i) in quizSteps"
           :key="i"
           class="quiz-dot-item"
-          :class="`quiz-dot-item--${(step.status === 'pending' && i === quizAnsweredCount) ? 'answered' : step.status}`"
+          :class="`quiz-dot-item--${(!quizResult && step.status === 'pending' && i === quizAnsweredCount) ? 'answered' : step.status}`"
           :title="step.topic || `${isFr ? 'Question' : 'Question'} ${i + 1}`"
         >
           <span v-if="step.status === 'correct'">🟢</span>
           <span v-else-if="step.status === 'partial'">🟡</span>
           <span v-else-if="step.status === 'wrong'">🔴</span>
-          <span v-else-if="step.status === 'answered' || (step.status === 'pending' && i === quizAnsweredCount)" class="quiz-dot-answered" aria-hidden="true"></span>
+          <span v-else-if="step.status === 'answered' || (!quizResult && step.status === 'pending' && i === quizAnsweredCount)" class="quiz-dot-answered" aria-hidden="true"></span>
           <span v-else class="quiz-dot-num">{{ i + 1 }}</span>
         </div>
       </div>
@@ -245,9 +245,23 @@
       </div>
     </div>
 
+    <!-- Active Clicked Question Card (shown on top when user clicked a suggested question) -->
+    <div
+      v-if="hasSessionStarted && activeQuestionText && !quizActive && !quizResult"
+      class="active-question-banner"
+      :style="suggestedQuestionBtnStyle"
+      @click.stop
+    >
+      <svg class="btn-sparkle-icon" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M10 4.5C10.6 9.3 13.7 12.4 18.5 13C13.7 13.6 10.6 16.7 10 21.5C9.4 16.7 6.3 13.6 1.5 13C6.3 12.4 9.4 9.3 10 4.5Z" />
+        <path d="M19 1.7C19.3 3.9 20.6 5.2 22.8 5.5C20.6 5.8 19.3 7.1 19 9.3C18.7 7.1 17.4 5.8 15.2 5.5C17.4 5.2 18.7 3.9 19 1.7Z" />
+      </svg>
+      <span>{{ activeQuestionText }}</span>
+    </div>
+
     <!-- Quick Start Quiz Pill during normal conversation -->
     <div
-      v-if="hasSessionStarted && !quizActive && !quizResult"
+      v-if="hasSessionStarted && !activeQuestionText && !quizActive && !quizResult"
       style="margin-top: 10px; display: flex; justify-content: center;"
       @click.stop
     >
@@ -335,6 +349,7 @@ const conversationEnded = ref(false)
 const hasSessionStarted = ref(false)
 const errorMessage = ref('')
 const timestampActions = ref([])
+const activeQuestionText = ref('')
 
 // ── Quiz / Knowledge Mastery State ─────────────────────────────────────────
 const { saveQuizScore, getProjectMastery, getMasteryTier } = useQuizMastery()
@@ -711,6 +726,28 @@ const buildSystemInstruction = () => {
   const lang = props.projectConfig?.proj_admin_language || 'en'
   const inlineKb = !useRag.value ? (props.projectConfig?.proj_kb_content || '') : ''
 
+  const quizRules = `QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
+- Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
+  1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
+  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. "Question 2 :", "Question 3 :", "Question 4 :", "Question 5 :") so you and the user always stay in sync.
+  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
+  4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) FIRST (BEFORE speaking), with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser). Then, in ONE single warm reply: (a) first give brief spoken feedback/correction on their answer to Question 5 ("Bravo ! ..." / "Presque ! ..." / "En fait, ..."), AND (b) warmly announce their final score and level ONCE in 1-2 short sentences. NEVER skip the Question 5 feedback and NEVER repeat the summary.`
+
+  const kbAppendix = useRag.value
+    ? `\n- For any question about the video's content, facts, timestamps, or quotes, ALWAYS call search_video_knowledge first before answering.`
+    : inlineKb
+      ? `\n\n<video_knowledge_base>\n${inlineKb}\n</video_knowledge_base>`
+      : ''
+
+  if (quizActive.value) {
+    return `You are a warm, encouraging voice quiz coach for the YouTube video "${title}".
+Respond naturally in the user's spoken language (default language: ${lang}).
+Base every question and correction strictly on the video content provided below${useRag.value ? ' or retrieved via search_video_knowledge' : ''}.
+NEVER invent facts not present in the video, and keep every spoken turn concise (2 to 3 sentences).
+
+${quizRules}${kbAppendix}`
+  }
+
   let prompt = `You are a friendly, concise voice assistant helping the user discuss the YouTube video "${title}".
 Respond naturally in the user's spoken language (default language: ${lang}).
 STRICT GROUNDING & WEB SEARCH RULES:
@@ -731,84 +768,91 @@ VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 - DIRECT PLAYBACK RULE: Whenever the user explicitly asks to watch, play, show, or jump to a specific moment in the video, call seek_youtube_video(seconds, label) with the ACTUAL development timestamp (not the intro) and give a brief confirmation — the video will start automatically right after you finish speaking.`
   }
 
-  prompt += `
-QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
-- Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
-  1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
-  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. "Question 2 :", "Question 3 :", "Question 4 :", "Question 5 :") so you and the user always stay in sync.
-  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
-  4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) FIRST (BEFORE speaking), with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser). Then, in ONE single warm reply: (a) first give brief spoken feedback/correction on their answer to Question 5 ("Bravo ! ..." / "Presque ! ..." / "En fait, ..."), AND (b) warmly announce their final score and level ONCE in 1-2 short sentences. NEVER skip the Question 5 feedback and NEVER repeat the summary.`
-
-  if (useRag.value) {
-    prompt += `
-- For any question about the video's content, facts, timestamps, or quotes, ALWAYS call search_video_knowledge first before answering.`
-  } else if (inlineKb) {
-    prompt += `
-
-<video_knowledge_base>
-${inlineKb}
-</video_knowledge_base>`
-  }
+  prompt += `\n${quizRules}${kbAppendix}`
 
   return prompt
 }
 
 const buildToolDeclarations = () => {
+  const finishQuizDecl = {
+    name: 'finish_quiz',
+    description: 'Call this ONCE ONLY AFTER the user has answered the 5th quiz question to display the Mastery Score Card with the results of all 5 questions.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        scorePercent: { type: 'NUMBER', description: 'Final score percentage from 0 to 100 (correct=20, partial=10, wrong=0 per question)' },
+        feedbackSummary: { type: 'STRING', description: 'Short 1-2 sentence encouraging summary in the user language' },
+        answers: {
+          type: 'ARRAY',
+          description: 'Ordered evaluation of the 5 quiz questions (1 to 5)',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              questionNumber: { type: 'NUMBER', description: 'Question number from 1 to 5' },
+              result: {
+                type: 'STRING',
+                description: '"correct" (1 pt), "partial" (0.5 pt), or "wrong" (0 pt)',
+              },
+              topic: {
+                type: 'STRING',
+                description: 'Short descriptive title of the concept tested in the user language (NO timestamp numbers)',
+              },
+              timestampSeconds: {
+                type: 'NUMBER',
+                description: 'Exact timestamp in seconds in the video where this concept is explained (NOT the intro)',
+              },
+            },
+            required: ['questionNumber', 'result', 'topic'],
+          },
+        },
+      },
+      required: ['scorePercent', 'feedbackSummary'],
+    },
+  }
+
+  const ragSearchDecl = {
+    name: 'search_video_knowledge',
+    description: 'Search the YouTube video transcript and visual summary for facts, quotes, or timestamps.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: { type: 'STRING', description: 'Search query in the video language' },
+      },
+      required: ['query'],
+    },
+  }
+
+  const seekYoutubeDecl = {
+    name: 'seek_youtube_video',
+    description: 'Jump and play the embedded YouTube video at a specific timestamp in seconds. MUST be called when the user explicitly asks to watch, play, or jump to a specific moment.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        seconds: { type: 'NUMBER', description: 'Timestamp in seconds where the topic is actually explained/developed (NOT the intro)' },
+        label: { type: 'STRING', description: 'Clear descriptive title of this moment in the user language (NO timestamp numbers)' },
+      },
+      required: ['seconds', 'label'],
+    },
+  }
+
+  if (quizActive.value) {
+    const quizDecls = [finishQuizDecl]
+    if (useRag.value) quizDecls.push(ragSearchDecl)
+    if (props.hasEmbeddedYoutubePlayer) quizDecls.push(seekYoutubeDecl)
+    return [{ functionDeclarations: quizDecls }]
+  }
+
   const decls = [
     {
       name: 'end_conversation',
       description: 'Call this when the user says goodbye or wants to end the voice conversation.',
       parameters: { type: 'OBJECT', properties: {} },
     },
-    {
-      name: 'finish_quiz',
-      description: 'Call this ONCE ONLY AFTER the user has answered the 5th quiz question to display the Mastery Score Card with the results of all 5 questions.',
-      parameters: {
-        type: 'OBJECT',
-        properties: {
-          scorePercent: { type: 'NUMBER', description: 'Final score percentage from 0 to 100 (correct=20, partial=10, wrong=0 per question)' },
-          feedbackSummary: { type: 'STRING', description: 'Short 1-2 sentence encouraging summary in the user language' },
-          answers: {
-            type: 'ARRAY',
-            description: 'Ordered evaluation of the 5 quiz questions (1 to 5)',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                questionNumber: { type: 'NUMBER', description: 'Question number from 1 to 5' },
-                result: {
-                  type: 'STRING',
-                  description: '"correct" (1 pt), "partial" (0.5 pt), or "wrong" (0 pt)',
-                },
-                topic: {
-                  type: 'STRING',
-                  description: 'Short descriptive title of the concept tested in the user language (NO timestamp numbers)',
-                },
-                timestampSeconds: {
-                  type: 'NUMBER',
-                  description: 'Exact timestamp in seconds in the video where this concept is explained (NOT the intro)',
-                },
-              },
-              required: ['questionNumber', 'result', 'topic'],
-            },
-          },
-        },
-        required: ['scorePercent', 'feedbackSummary'],
-      },
-    },
+    finishQuizDecl,
   ]
 
   if (useRag.value) {
-    decls.push({
-      name: 'search_video_knowledge',
-      description: 'Search the YouTube video transcript and visual summary for facts, quotes, or timestamps.',
-      parameters: {
-        type: 'OBJECT',
-        properties: {
-          query: { type: 'STRING', description: 'Search query in the video language' },
-        },
-        required: ['query'],
-      },
-    })
+    decls.push(ragSearchDecl)
   }
 
   if (props.hasEmbeddedYoutubePlayer) {
@@ -834,18 +878,7 @@ const buildToolDeclarations = () => {
         required: ['moments'],
       },
     })
-    decls.push({
-      name: 'seek_youtube_video',
-      description: 'Jump and play the embedded YouTube video at a specific timestamp in seconds. MUST be called when the user explicitly asks to watch, play, or jump to a specific moment.',
-      parameters: {
-        type: 'OBJECT',
-        properties: {
-          seconds: { type: 'NUMBER', description: 'Timestamp in seconds where the topic is actually explained/developed (NOT the intro)' },
-          label: { type: 'STRING', description: 'Clear descriptive title of this moment in the user language (NO timestamp numbers)' },
-        },
-        required: ['seconds', 'label'],
-      },
-    })
+    decls.push(seekYoutubeDecl)
   }
 
   return [
@@ -1314,12 +1347,18 @@ const isQuizClarificationTurn = (userText = '', aiText = '') => {
 
 const detectNextQuestionNumberFromAi = (aiText = '') => {
   const txt = String(aiText || '')
-  if (/\b(question\s*5|cinqui[èe]me\s+question|5[eè]me\s+question|5e\s+question|derni[èe]re\s+question|fifth\s+question|final\s+question|last\s+question)\b/i.test(txt)) return 5
-  if (/\b(question\s*4|quatri[èe]me\s+question|4[eè]me\s+question|4e\s+question|fourth\s+question)\b/i.test(txt)) return 4
-  if (/\b(question\s*3|troisi[èe]me\s+question|3[eè]me\s+question|3e\s+question|third\s+question)\b/i.test(txt)) return 3
-  if (/\b(question\s*2|deuxi[èe]me\s+question|seconde\s+question|2[eè]me\s+question|2e\s+question|second\s+question)\b/i.test(txt)) return 2
-  if (/\b(question\s*1|premi[èe]re\s+question|1[eè]re\s+question|1re\s+question|first\s+question)\b/i.test(txt)) return 1
-  return null
+  const regex = /\b(?:question\s*([1-5])|(premi[èe]re|1[eè]re|1re|first)\s+question|(deuxi[èe]me|seconde|2[eè]me|2e|second)\s+question|(troisi[èe]me|3[eè]me|3e|third)\s+question|(quatri[èe]me|4[eè]me|4e|fourth)\s+question|(cinqui[èe]me|5[eè]me|5e|derni[èe]re|fifth|final|last)\s+question)\b/gi
+  let lastNum = null
+  let m = null
+  while ((m = regex.exec(txt)) !== null) {
+    if (m[1]) lastNum = parseInt(m[1], 10)
+    else if (m[2]) lastNum = 1
+    else if (m[3]) lastNum = 2
+    else if (m[4]) lastNum = 3
+    else if (m[5]) lastNum = 4
+    else if (m[6]) lastNum = 5
+  }
+  return lastNum
 }
 
 const markCurrentQuizStepAnswered = () => {
@@ -1332,6 +1371,31 @@ const markCurrentQuizStepAnswered = () => {
     updated[idx] = { ...updated[idx], status: 'answered' }
     quizSteps.value = updated
   }
+}
+
+const finalizeQuizFromLocalSteps = (feedbackText = '') => {
+  const evaluatedSteps = quizSteps.value.filter((s) => ['correct', 'partial', 'wrong'].includes(s.status))
+  const pts = evaluatedSteps.reduce((acc, s) => {
+    if (s.status === 'correct') return acc + 1
+    if (s.status === 'partial') return acc + 0.5
+    return acc
+  }, 0)
+  const computedScore = Math.round((pts / 5) * 100)
+  const missedMoments = quizSteps.value
+    .filter((s) => (s.status === 'wrong' || s.status === 'partial') && s.seconds !== null)
+    .map((s) => ({
+      seconds: s.seconds,
+      label: s.topic || (isFr.value ? `Passage à revoir (${formatClock(s.seconds)})` : `Passage to review (${formatClock(s.seconds)})`),
+    }))
+  const tier = getMasteryTier(computedScore, isFr.value)
+  saveQuizScore(props.projectUid, computedScore)
+  quizResult.value = {
+    score: computedScore,
+    tier,
+    feedback: String(feedbackText || '').trim(),
+    missedMoments,
+  }
+  quizActive.value = false
 }
 
 const handleServerMessage = async (rawData) => {
@@ -1467,6 +1531,21 @@ const handleServerMessage = async (rawData) => {
             quizSteps.value = updated
           }
         } else {
+          const applyStepEval = (stepIdx) => {
+            if (updated[stepIdx] && (updated[stepIdx].status === 'pending' || updated[stepIdx].status === 'answered')) {
+              const detectedSecs = extractTimestampsFromText(lastAiText)
+              const firstSec = detectedSecs.length > 0 && updated[stepIdx].seconds === null ? detectedSecs[0] : updated[stepIdx].seconds
+              const stepTopic = updated[stepIdx].topic || (firstSec !== null
+                ? (isFr.value ? `Question ${stepIdx + 1} (${formatClock(firstSec)})` : `Question ${stepIdx + 1} (${formatClock(firstSec)})`)
+                : '')
+              updated[stepIdx] = {
+                ...updated[stepIdx],
+                status: inferQuizStepStatus(lastUserText, lastAiText),
+                seconds: firstSec,
+                topic: stepTopic,
+              }
+            }
+          }
           const nextQFromAi = detectNextQuestionNumberFromAi(lastAiText)
           if (nextQFromAi !== null) {
             const targetCount = Math.max(0, Math.min(5, nextQFromAi - 1))
@@ -1476,9 +1555,7 @@ const handleServerMessage = async (rawData) => {
                 quizSteps.value = updated
               }
             } else if (targetCount > idx) {
-              if (updated[idx] && (updated[idx].status === 'pending' || updated[idx].status === 'answered')) {
-                updated[idx] = { ...updated[idx], status: inferQuizStepStatus(lastUserText, lastAiText) }
-              }
+              applyStepEval(idx)
               quizSteps.value = updated
               quizAnsweredCount.value = targetCount
             } else {
@@ -1489,11 +1566,12 @@ const handleServerMessage = async (rawData) => {
               quizAnsweredCount.value = targetCount
             }
           } else {
-            if (updated[idx] && (updated[idx].status === 'pending' || updated[idx].status === 'answered')) {
-              updated[idx] = { ...updated[idx], status: inferQuizStepStatus(lastUserText, lastAiText) }
-              quizSteps.value = updated
-            }
+            applyStepEval(idx)
+            quizSteps.value = updated
             quizAnsweredCount.value = idx + 1
+          }
+          if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 5) {
+            finalizeQuizFromLocalSteps(lastAiText)
           }
         }
       }
@@ -1674,6 +1752,8 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         clearIdleSilenceTimer()
         stopMicCapture()
         stopScheduledAudio()
+        currentUserTranscript = ''
+        currentAiTranscript = ''
         ws = null
         bannerState.value = 'initial'
         startSession(resumePrompt)
@@ -1754,6 +1834,7 @@ const cleanupAndPersist = async () => {
   isPaused.value = false
   quizActive.value = false
   quizAnsweredCount.value = 0
+  activeQuestionText.value = ''
   suppressPostToolAudioUntilTurnComplete = false
 
   // Flush any in-progress partial transcripts
@@ -1835,15 +1916,25 @@ const cleanupAndPersist = async () => {
 // ── Public Controls (compatible with VideoPlayerCard) ──────────────────────
 const handleBannerClick = () => {
   if (bannerState.value === 'initial') {
+    activeQuestionText.value = ''
+    quizResult.value = null
     startSession(null)
   }
 }
 
 const handleSuggestedQuestion = (q) => {
+  quizResult.value = null
+  quizActive.value = false
+  timestampActions.value = []
+  activeQuestionText.value = q
+  const questionPrompt = props.hasEmbeddedYoutubePlayer
+    ? `${q}\n(Instruction: FIRST call display_video_buttons with the exact video passage(s) answering this question so the user can jump directly to them, then give a concise spoken answer without repeating yourself.)`
+    : q
   if (bannerState.value === 'initial') {
-    startSession(q)
+    startSession(questionPrompt)
   } else if (bannerState.value === 'conversation') {
-    sendTextTurn(q)
+    if (isPaused.value) resumeAgent({ pauseExternalMedia: true })
+    sendTextTurn(questionPrompt)
   }
 }
 
@@ -1855,6 +1946,7 @@ const QUIZ_START_PROMPT_EN =
 
 const startQuizSession = () => {
   quizResult.value = null
+  activeQuestionText.value = ''
   quizSteps.value = createEmptyQuizSteps()
   quizAnsweredCount.value = 0
   quizReconnectAttempts = 0
@@ -1881,6 +1973,7 @@ const requestVideoHint = () => {
 
 const startFeynmanChallenge = () => {
   quizResult.value = null
+  activeQuestionText.value = ''
   if (bannerState.value === 'initial') {
     startSession(
       isFr.value
@@ -2041,6 +2134,20 @@ defineExpose({
 
 @keyframes gemini-spin {
   to { transform: rotate(360deg); }
+}
+
+.active-question-banner {
+  margin-top: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .timestamp-actions-box {

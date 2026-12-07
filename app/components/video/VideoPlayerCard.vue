@@ -97,8 +97,9 @@
           <iframe
             v-else-if="!embedBlocked"
             ref="youtubeIframe"
-            :key="youtubeVideoId"
+            :key="`${youtubeVideoId}-${iframeReloadKey}`"
             :src="youtubeEmbedUrl"
+            referrerpolicy="strict-origin-when-cross-origin"
             @load="onYoutubeIframeLoad"
             style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0;"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -460,9 +461,20 @@ const youtubeWatchUrl = computed(() => {
   return `https://www.youtube.com/watch?v=${youtubeVideoId.value}`
 })
 
+const iframeStartSeconds = ref(0)
+const iframeAutoplay = ref(0)
+const iframeReloadKey = ref(0)
+let lastRequestedSeekSeconds = 0
+let retriedEmbedSeekReload = false
+
 const youtubeEmbedUrl = computed(() => {
   if (!youtubeVideoId.value) return ''
-  return `https://www.youtube.com/embed/${youtubeVideoId.value}?enablejsapi=1&rel=0&modestbranding=1`
+  const originParam = typeof window !== 'undefined' && window.location?.origin
+    ? `&origin=${encodeURIComponent(window.location.origin)}`
+    : ''
+  const startParam = iframeStartSeconds.value > 0 ? `&start=${iframeStartSeconds.value}` : ''
+  const autoplayParam = iframeAutoplay.value ? '&autoplay=1' : ''
+  return `https://www.youtube.com/embed/${youtubeVideoId.value}?enablejsapi=1&rel=0&modestbranding=1${startParam}${autoplayParam}${originParam}`
 })
 
 const playerComponent = computed(() => {
@@ -514,8 +526,19 @@ const handleYoutubeMessage = (event) => {
   if (!data || typeof data !== 'object') return
 
   // Detect YouTube embed-disabled error (101 / 150)
-  if (data.event === 'onError' && (data.info === 101 || data.info === 150)) {
-    embedBlocked.value = true
+  if (data.event === 'onError') {
+    console.warn('[TalkizVideo] YouTube player onError:', data.info)
+    if (data.info === 150 && !retriedEmbedSeekReload) {
+      retriedEmbedSeekReload = true
+      console.warn(`[TalkizVideo] Retrying YouTube iframe cleanly at ${lastRequestedSeekSeconds}s...`)
+      iframeStartSeconds.value = lastRequestedSeekSeconds
+      iframeAutoplay.value = 1
+      iframeReloadKey.value += 1
+      return
+    }
+    if (data.info === 101 || data.info === 150) {
+      embedBlocked.value = true
+    }
     return
   }
 
@@ -587,6 +610,7 @@ const seekYoutubeVideo = (seconds) => {
   clearYoutubeUserPauseTimer()
   programmaticYoutubeActionUntil = Date.now() + 1500
   const sec = Math.max(0, Math.floor(Number(seconds) || 0))
+  lastRequestedSeekSeconds = sec
   // On mobile / narrow screens, scroll smoothly to the top only when watching locally (keep Agent/Quiz visible in TV mode)
   if (!isTvConnected.value && typeof window !== 'undefined' && window.innerWidth < 1024) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -604,9 +628,10 @@ const seekYoutubeVideo = (seconds) => {
   if (isTvConnected.value) {
     sendTvCommand({ type: 'SEEK', seconds: sec, autoplay: true })
   } else {
-    onYoutubeIframeLoad()
     sendYoutubeCommand('seekTo', [sec, true])
-    sendYoutubeCommand('playVideo', [])
+    setTimeout(() => {
+      sendYoutubeCommand('playVideo', [])
+    }, 120)
   }
 }
 
@@ -649,6 +674,11 @@ watch(() => props.project?.proj_uid, () => {
   clearYoutubeUserPauseTimer()
   isYoutubeCurrentlyPlaying = false
   embedBlocked.value = false
+  iframeStartSeconds.value = 0
+  iframeAutoplay.value = 0
+  iframeReloadKey.value = 0
+  lastRequestedSeekSeconds = 0
+  retriedEmbedSeekReload = false
   triggerAutoStartIfRequested()
 })
 

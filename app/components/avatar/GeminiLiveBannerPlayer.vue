@@ -481,6 +481,7 @@ let pauseStartedAtMs = 0
 let transcriptEntries = []
 let currentUserTranscript = ''
 let currentAiTranscript = ''
+let pendingQuizUserAnswer = ''
 let pendingInitialQuestion = null
 let isExternalMediaPlaying = false
 let hasSavedConversation = false
@@ -1200,7 +1201,7 @@ const handleToolCall = async (toolCall) => {
         } else if (
           quizActive.value &&
           quizAnsweredCount.value < 5 &&
-          !(quizAnsweredCount.value === 4 && currentUserTranscript.trim().length > 0)
+          !(quizAnsweredCount.value === 4 && (currentUserTranscript.trim().length > 0 || pendingQuizUserAnswer.length > 0))
         ) {
           if (currentAiTranscript.trim().length > 20) {
             suppressPostToolAudioUntilTurnComplete = true
@@ -1523,56 +1524,63 @@ const handleServerMessage = async (rawData) => {
       transcriptEntries.push({ role: 'user', content: lastUserText })
       currentUserTranscript = ''
       if (quizActive.value && quizAnsweredCount.value < 5) {
-        const idx = quizAnsweredCount.value
-        const updated = [...quizSteps.value]
-        if (isQuizClarificationTurn(lastUserText, lastAiText)) {
-          if (updated[idx] && updated[idx].status === 'answered') {
-            updated[idx] = { ...updated[idx], status: 'pending' }
-            quizSteps.value = updated
-          }
-        } else {
-          const applyStepEval = (stepIdx) => {
-            if (updated[stepIdx] && (updated[stepIdx].status === 'pending' || updated[stepIdx].status === 'answered')) {
-              const detectedSecs = extractTimestampsFromText(lastAiText)
-              const firstSec = detectedSecs.length > 0 && updated[stepIdx].seconds === null ? detectedSecs[0] : updated[stepIdx].seconds
-              const stepTopic = updated[stepIdx].topic || (firstSec !== null
-                ? (isFr.value ? `Question ${stepIdx + 1} (${formatClock(firstSec)})` : `Question ${stepIdx + 1} (${formatClock(firstSec)})`)
-                : '')
-              updated[stepIdx] = {
-                ...updated[stepIdx],
-                status: inferQuizStepStatus(lastUserText, lastAiText),
-                seconds: firstSec,
-                topic: stepTopic,
-              }
+        pendingQuizUserAnswer = pendingQuizUserAnswer
+          ? `${pendingQuizUserAnswer} ${lastUserText}`
+          : lastUserText
+      }
+    }
+    if (quizActive.value && quizAnsweredCount.value < 5 && pendingQuizUserAnswer && lastAiText) {
+      const evalUserText = pendingQuizUserAnswer
+      pendingQuizUserAnswer = ''
+      const idx = quizAnsweredCount.value
+      const updated = [...quizSteps.value]
+      if (isQuizClarificationTurn(evalUserText, lastAiText)) {
+        if (updated[idx] && updated[idx].status === 'answered') {
+          updated[idx] = { ...updated[idx], status: 'pending' }
+          quizSteps.value = updated
+        }
+      } else {
+        const applyStepEval = (stepIdx) => {
+          if (updated[stepIdx] && (updated[stepIdx].status === 'pending' || updated[stepIdx].status === 'answered')) {
+            const detectedSecs = extractTimestampsFromText(lastAiText)
+            const firstSec = detectedSecs.length > 0 && updated[stepIdx].seconds === null ? detectedSecs[0] : updated[stepIdx].seconds
+            const stepTopic = updated[stepIdx].topic || (firstSec !== null
+              ? (isFr.value ? `Question ${stepIdx + 1} (${formatClock(firstSec)})` : `Question ${stepIdx + 1} (${formatClock(firstSec)})`)
+              : '')
+            updated[stepIdx] = {
+              ...updated[stepIdx],
+              status: inferQuizStepStatus(evalUserText, lastAiText),
+              seconds: firstSec,
+              topic: stepTopic,
             }
           }
-          const nextQFromAi = detectNextQuestionNumberFromAi(lastAiText)
-          if (nextQFromAi !== null) {
-            const targetCount = Math.max(0, Math.min(5, nextQFromAi - 1))
-            if (targetCount === idx) {
-              if (updated[idx] && updated[idx].status === 'answered') {
-                updated[idx] = { ...updated[idx], status: 'pending' }
-                quizSteps.value = updated
-              }
-            } else if (targetCount > idx) {
-              applyStepEval(idx)
+        }
+        const nextQFromAi = detectNextQuestionNumberFromAi(lastAiText)
+        if (nextQFromAi !== null) {
+          const targetCount = Math.max(0, Math.min(5, nextQFromAi - 1))
+          if (targetCount === idx) {
+            if (updated[idx] && updated[idx].status === 'answered') {
+              updated[idx] = { ...updated[idx], status: 'pending' }
               quizSteps.value = updated
-              quizAnsweredCount.value = targetCount
-            } else {
-              if (updated[targetCount] && updated[targetCount].status !== 'pending') {
-                updated[targetCount] = { ...updated[targetCount], status: 'pending' }
-                quizSteps.value = updated
-              }
-              quizAnsweredCount.value = targetCount
             }
-          } else {
+          } else if (targetCount > idx) {
             applyStepEval(idx)
             quizSteps.value = updated
-            quizAnsweredCount.value = idx + 1
+            quizAnsweredCount.value = targetCount
+          } else {
+            if (updated[targetCount] && updated[targetCount].status !== 'pending') {
+              updated[targetCount] = { ...updated[targetCount], status: 'pending' }
+              quizSteps.value = updated
+            }
+            quizAnsweredCount.value = targetCount
           }
-          if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 5) {
-            finalizeQuizFromLocalSteps(lastAiText)
-          }
+        } else {
+          applyStepEval(idx)
+          quizSteps.value = updated
+          quizAnsweredCount.value = idx + 1
+        }
+        if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 5) {
+          finalizeQuizFromLocalSteps(lastAiText)
         }
       }
     }
@@ -1645,6 +1653,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
     pendingSeekFallbackTimer = null
   }
   userSpokeSinceLastTurn = false
+  pendingQuizUserAnswer = ''
   suppressPostToolAudioUntilTurnComplete = false
   isSearchingWeb.value = false
   pendingInitialQuestion = initialQuestion
@@ -1754,6 +1763,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         stopScheduledAudio()
         currentUserTranscript = ''
         currentAiTranscript = ''
+        pendingQuizUserAnswer = ''
         ws = null
         bannerState.value = 'initial'
         startSession(resumePrompt)
@@ -1835,6 +1845,7 @@ const cleanupAndPersist = async () => {
   quizActive.value = false
   quizAnsweredCount.value = 0
   activeQuestionText.value = ''
+  pendingQuizUserAnswer = ''
   suppressPostToolAudioUntilTurnComplete = false
 
   // Flush any in-progress partial transcripts
@@ -1947,6 +1958,7 @@ const QUIZ_START_PROMPT_EN =
 const startQuizSession = () => {
   quizResult.value = null
   activeQuestionText.value = ''
+  pendingQuizUserAnswer = ''
   quizSteps.value = createEmptyQuizSteps()
   quizAnsweredCount.value = 0
   quizReconnectAttempts = 0

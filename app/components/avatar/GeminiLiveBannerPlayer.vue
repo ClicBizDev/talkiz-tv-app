@@ -164,7 +164,7 @@
           <span v-if="step.status === 'correct'">🟢</span>
           <span v-else-if="step.status === 'partial'">🟡</span>
           <span v-else-if="step.status === 'wrong'">🔴</span>
-          <span v-else-if="step.status === 'answered' || (step.status === 'pending' && i === quizAnsweredCount)" class="quiz-dot-answered">✓</span>
+          <span v-else-if="step.status === 'answered' || (step.status === 'pending' && i === quizAnsweredCount)" class="quiz-dot-answered" aria-hidden="true"></span>
           <span v-else class="quiz-dot-num">{{ i + 1 }}</span>
         </div>
       </div>
@@ -1163,6 +1163,19 @@ const handleToolCall = async (toolCall) => {
           result = {
             status: 'already_completed',
             note: 'Result card is already displayed. Do NOT speak again or repeat your summary.',
+          }
+        } else if (
+          quizActive.value &&
+          quizAnsweredCount.value < 5 &&
+          !(quizAnsweredCount.value === 4 && currentUserTranscript.trim().length > 0)
+        ) {
+          if (currentAiTranscript.trim().length > 20) {
+            suppressPostToolAudioUntilTurnComplete = true
+          }
+          result = {
+            status: 'too_early',
+            answeredCount: quizAnsweredCount.value,
+            note: `Too early! Only ${quizAnsweredCount.value} question(s) have been completed so far — the user has NOT answered Question 5 yet. Do NOT announce any score or finish the quiz yet; wait silently for the user's answer (or ask the next question if you have not asked it yet).`,
           }
         } else {
           const rawAnswers = Array.isArray(args.answers) ? args.answers : []
@@ -2206,14 +2219,16 @@ defineExpose({
 }
 
 .quiz-dot-item--answered {
-  border-color: #93c5fd;
-  background: #eff6ff;
-  color: #2563eb;
+  border-color: #cbd5e1;
+  background: #f1f5f9;
 }
 
 .quiz-dot-answered {
-  font-size: 0.85rem;
-  font-weight: 800;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #94a3b8;
+  display: inline-block;
 }
 
 .quiz-dot-num {

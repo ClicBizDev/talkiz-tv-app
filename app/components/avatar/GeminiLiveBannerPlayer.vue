@@ -302,10 +302,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import AiMicAnimation from '../AiMicAnimation.vue'
 import { apiClient } from '../../services/api.js'
 import { useQuizMastery } from '../../composables/useQuizMastery.js'
+import { useAuthStore } from '../../../stores/auth'
 
 const props = defineProps({
   projectConfig: { type: Object, default: null },
@@ -352,6 +353,7 @@ const timestampActions = ref([])
 const activeQuestionText = ref('')
 
 // ── Quiz / Knowledge Mastery State ─────────────────────────────────────────
+const authStore = useAuthStore()
 const { saveQuizScore, getProjectMastery, getMasteryTier } = useQuizMastery()
 
 const isFr = computed(() => {
@@ -1374,6 +1376,35 @@ const markCurrentQuizStepAnswered = () => {
   }
 }
 
+const extractQuizStepTopicFromAi = (aiText = '', stepIdx = 0, sec = null) => {
+  const raw = String(aiText || '').trim()
+  const clockSuffix = sec !== null ? ` (${formatClock(sec)})` : ''
+  const fallback = `Question ${stepIdx + 1}${clockSuffix}`
+  if (!raw) return fallback
+
+  const nextQMatch = raw.match(/\b(?:question\s*[2-5]|deuxi[èe]me|troisi[èe]me|quatri[èe]me|cinqui[èe]me|derni[èe]re\s+question|passons\s+[àa]|continuons\s+avec|enfin\s*,?\s*question|next\s+question|second|third|fourth|fifth|final\s+question)\b/i)
+  let cleaned = nextQMatch && nextQMatch.index !== undefined ? raw.slice(0, nextQMatch.index) : raw
+
+  cleaned = cleaned
+    .replace(/^(?:(?:bravo|exact|correct|presque|en partie|partiellement|c['’]est bien|c['’]est exact|c['’]est vrai|tout [àa] fait|non|en fait|ce n['’]est pas(?: tout [àa] fait)?(?: [çc]a)?|pas exactement|pas tout [àa] fait|dommage|malheureusement|tu as raison|vous avez raison|actually|not quite|that['’]s right|wrong|correct|almost|partially)[,!.\s:-]*)+/gi, '')
+    .replace(/\([^)]*\d{1,2}:\d{2}[^)]*\)/g, '')
+    .replace(/\b\d{1,2}:\d{2}\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const firstSentence = cleaned.split(/(?<=[.!?])\s+/)[0]?.trim() || cleaned
+  cleaned = firstSentence.replace(/[.!?,;:\s]+$/, '').trim()
+
+  if (cleaned.length < 8) return fallback
+
+  const maxLen = 78
+  if (cleaned.length > maxLen) {
+    cleaned = cleaned.slice(0, maxLen).replace(/\s+\S*$/, '').trim() + '…'
+  }
+  const capitalized = cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+  return `${capitalized}${clockSuffix}`
+}
+
 const finalizeQuizFromLocalSteps = (feedbackText = '') => {
   const evaluatedSteps = quizSteps.value.filter((s) => ['correct', 'partial', 'wrong'].includes(s.status))
   const pts = evaluatedSteps.reduce((acc, s) => {
@@ -1544,9 +1575,7 @@ const handleServerMessage = async (rawData) => {
           if (updated[stepIdx] && (updated[stepIdx].status === 'pending' || updated[stepIdx].status === 'answered')) {
             const detectedSecs = extractTimestampsFromText(lastAiText)
             const firstSec = detectedSecs.length > 0 && updated[stepIdx].seconds === null ? detectedSecs[0] : updated[stepIdx].seconds
-            const stepTopic = updated[stepIdx].topic || (firstSec !== null
-              ? (isFr.value ? `Question ${stepIdx + 1} (${formatClock(firstSec)})` : `Question ${stepIdx + 1} (${formatClock(firstSec)})`)
-              : '')
+            const stepTopic = updated[stepIdx].topic || extractQuizStepTopicFromAi(lastAiText, stepIdx, firstSec)
             updated[stepIdx] = {
               ...updated[stepIdx],
               status: inferQuizStepStatus(evalUserText, lastAiText),
@@ -2067,12 +2096,17 @@ const triggerPulseBeat = () => {
   }, 1050)
 }
 
+watch([bannerState, isPaused], ([state, paused]) => {
+  authStore.setVoiceSessionActive(state === 'conversation' && !paused)
+}, { immediate: true })
+
 onMounted(() => {
   triggerPulseBeat()
   pulseInterval = setInterval(triggerPulseBeat, 3000)
 })
 
 onBeforeUnmount(() => {
+  authStore.setVoiceSessionActive(false)
   if (pulseInterval) clearInterval(pulseInterval)
   if (pulseResetTimer) clearTimeout(pulseResetTimer)
   if (pendingSeekFallbackTimer) clearInterval(pendingSeekFallbackTimer)

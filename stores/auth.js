@@ -14,6 +14,7 @@ export const useAuthStore = defineStore('auth', {
         planName: 'Free',
         isRefreshingCredits: false,
         profileReady: false,
+        isVoiceSessionActive: false,
     }),
 
     getters: {
@@ -130,7 +131,12 @@ export const useAuthStore = defineStore('auth', {
                 this.creditBudget = null
                 this.planName = 'Free'
                 this.profileReady = false
+                this.isVoiceSessionActive = false
                 setAccessToken('')
+            },
+
+            setVoiceSessionActive(active) {
+                this.isVoiceSessionActive = !!active
             },
         },
     })

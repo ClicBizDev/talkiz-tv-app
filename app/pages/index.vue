@@ -158,9 +158,32 @@
                   </div>
                 </div>
 
-                <div class="my-videos-list">
+                <div class="my-videos-search-wrap mb-3">
+                  <v-icon size="16" class="my-videos-search-icon">mdi-magnify</v-icon>
+                  <input
+                    v-model="myVideosSearch"
+                    type="text"
+                    :placeholder="t('drawer.searchPlaceholder')"
+                    class="my-videos-search-input"
+                  />
+                  <button
+                    v-if="myVideosSearch"
+                    type="button"
+                    class="my-videos-search-clear"
+                    :title="t('common.clear')"
+                    @click="myVideosSearch = ''"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div v-if="filteredMyVideos.length === 0" class="text-caption text-grey text-center py-4">
+                  {{ t('drawer.emptySearch') }}
+                </div>
+
+                <div v-else class="my-videos-list">
                   <div
-                    v-for="v in videosStore.videos"
+                    v-for="v in filteredMyVideos"
                     :key="v.proj_uid"
                     class="sidebar-video-item"
                     :class="{ 'sidebar-video-item--active': videosStore.activeVideo?.proj_uid === v.proj_uid }"
@@ -241,27 +264,50 @@
 
       <!-- 3. AUTHENTICATED USER HOMEPAGE (Row 1: 4 last watched | Row 2: 10 community suggestions) -->
       <div v-else class="w-100" style="max-width: 1180px;">
-        <!-- Row 1: User's 4 most recent videos -->
-        <div v-if="myRecentVideos.length > 0" class="mb-8">
-          <div class="d-flex align-center justify-space-between mb-3 px-1">
+        <!-- Row 1: User's videos -->
+        <div v-if="videosStore.videos.length > 0" class="mb-8">
+          <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-3 px-1">
             <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2" style="color: #0f172a;">
               <v-icon size="20" color="primary">mdi-history</v-icon>
               <span>{{ t('home.myRecentVideosTitle') }}</span>
             </h2>
             <v-btn
-              v-if="videosStore.videos.length > 4"
+              v-if="videosStore.videos.length > 4 && !myVideosSearch.trim()"
               variant="text"
               color="primary"
               size="small"
               class="text-none font-weight-semibold"
-              @click="videosStore.drawerOpen = true"
+              @click="showAllMyVideos = !showAllMyVideos"
             >
-              {{ t('home.viewAllVideos', { count: videosStore.videos.length }) }}
-              <v-icon end size="16">mdi-chevron-right</v-icon>
+              {{ showAllMyVideos ? t('common.close') : t('home.viewAllVideos', { count: videosStore.videos.length }) }}
+              <v-icon end size="16">{{ showAllMyVideos ? 'mdi-chevron-up' : 'mdi-chevron-right' }}</v-icon>
             </v-btn>
           </div>
 
-          <v-row dense>
+          <div class="my-videos-search-wrap my-videos-search-wrap--home mb-3 mx-1">
+            <v-icon size="17" class="my-videos-search-icon">mdi-magnify</v-icon>
+            <input
+              v-model="myVideosSearch"
+              type="text"
+              :placeholder="t('drawer.searchPlaceholder')"
+              class="my-videos-search-input"
+            />
+            <button
+              v-if="myVideosSearch"
+              type="button"
+              class="my-videos-search-clear"
+              :title="t('common.clear')"
+              @click="myVideosSearch = ''"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div v-if="myRecentVideos.length === 0 && myVideosSearch.trim()" class="text-body-2 text-grey-darken-1 text-center py-4">
+            {{ t('drawer.emptySearch') }}
+          </div>
+
+          <v-row v-else dense>
             <v-col
               v-for="v in myRecentVideos"
               :key="v.proj_uid"
@@ -422,6 +468,8 @@ const autoStartAgent = ref(false)
 const deleteDialog = ref(false)
 const videoToDelete = ref(null)
 const deletingVideo = ref(false)
+const myVideosSearch = ref('')
+const showAllMyVideos = ref(false)
 
 const confirmDeleteVideo = (v) => {
   videoToDelete.value = v
@@ -441,8 +489,36 @@ const youtubeUrl = computed({
   get: () => videosStore.youtubeUrlInput,
   set: (v) => { videosStore.youtubeUrlInput = v },
 })
-const recentVideos = computed(() => videosStore.recentVideos)
-const myRecentVideos = computed(() => videosStore.videos.slice(0, 4))
+const userYoutubeIds = computed(() => {
+  const ids = new Set()
+  for (const v of videosStore.videos) {
+    const id = videoService.extractYoutubeId(v?.proj_youtube_url || '')
+    if (id) ids.add(id)
+  }
+  return ids
+})
+
+const recentVideos = computed(() => {
+  if (!authStore.isAuthenticated || userYoutubeIds.value.size === 0) {
+    return videosStore.recentVideos
+  }
+  return videosStore.recentVideos.filter((vid) => !userYoutubeIds.value.has(vid?.videoId))
+})
+
+const filteredMyVideos = computed(() => {
+  const q = myVideosSearch.value.trim().toLowerCase()
+  if (!q) return videosStore.videos
+  return videosStore.videos.filter((v) => {
+    const title = (v?.proj_youtube_title || v?.proj_name || '').toLowerCase()
+    return title.includes(q)
+  })
+})
+
+const myRecentVideos = computed(() => {
+  if (myVideosSearch.value.trim()) return filteredMyVideos.value
+  if (showAllMyVideos.value) return videosStore.videos
+  return videosStore.videos.slice(0, 4)
+})
 
 const getVideoThumbnail = (v) => {
   const id = videoService.extractYoutubeId(v?.proj_youtube_url || '')
@@ -1062,6 +1138,61 @@ onUnmounted(() => {
   border: 1px solid #e2e8f0;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
   min-height: 100%;
+}
+
+.my-videos-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 6px 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.my-videos-search-wrap:focus-within {
+  background: #ffffff;
+  border-color: #2196F3;
+  box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.12);
+}
+
+.my-videos-search-wrap--home {
+  max-width: 340px;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.my-videos-search-icon {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.my-videos-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.82rem;
+  color: #0f172a;
+  min-width: 0;
+}
+
+.my-videos-search-input::placeholder {
+  color: #94a3b8;
+}
+
+.my-videos-search-clear {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.my-videos-search-clear:hover {
+  color: #0f172a;
 }
 
 .my-videos-list {

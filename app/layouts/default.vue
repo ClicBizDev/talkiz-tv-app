@@ -7,34 +7,11 @@
       style="background: rgba(255, 255, 255, 0.98) !important; backdrop-filter: blur(12px); border-bottom: 1px solid #e2e8f0;"
     >
       <div class="header-inner d-flex justify-space-between align-center w-100 h-100 px-4 px-sm-6 ga-2 ga-md-4">
-        <!-- Left: Videos drawer toggle + Logo -->
+        <!-- Left: Brand Logo -->
         <div class="d-flex align-center ga-1 ga-sm-2 flex-shrink-0" style="min-width: 0;">
-          <v-btn
-            v-if="authStore.isAuthenticated"
-            variant="tonal"
-            color="primary"
-            rounded="pill"
-            size="small"
-            class="text-none font-weight-medium px-2 px-sm-3 flex-shrink-0"
-            @click="toggleVideosDrawer"
-          >
-            <v-icon size="18" class="mr-sm-1">mdi-playlist-play</v-icon>
-            <span class="d-none d-lg-inline">{{ t('nav.myVideos') }}</span>
-            <v-chip
-              v-if="videosStore.videos.length > 0"
-              size="x-small"
-              color="primary"
-              variant="flat"
-              class="ml-1 font-weight-bold"
-            >
-              {{ videosStore.videos.length }}
-            </v-chip>
-          </v-btn>
-
           <NuxtLink
             to="/"
             class="d-flex align-center text-decoration-none brand-link"
-            :class="{ 'ml-1': authStore.isAuthenticated }"
             @click="goHome"
           >
             <img
@@ -132,11 +109,21 @@
           </v-tooltip>
 
           <!-- Credit counter (1 credit = 1 minute) -->
-          <div class="d-flex align-center rounded-pill px-2 py-1" style="background: #f1f5f9; border: 1px solid #e2e8f0;">
+          <div
+            class="d-flex align-center rounded-pill px-2 py-1 credits-pill"
+            :class="{ 'credits-pill--active': authStore.isVoiceSessionActive }"
+          >
             <v-tooltip :text="t('nav.creditsTooltip')" location="bottom">
               <template #activator="{ props: tooltipProps }">
                 <div v-bind="tooltipProps" class="d-flex align-center ga-1 px-1">
-                  <v-icon size="15" :color="creditIconColor">mdi-timer-outline</v-icon>
+                  <span v-if="authStore.isVoiceSessionActive" class="credits-live-dot" aria-hidden="true"></span>
+                  <v-icon
+                    size="15"
+                    :color="creditIconColor"
+                    :class="{ 'credits-timer-tick': authStore.isVoiceSessionActive }"
+                  >
+                    mdi-timer-outline
+                  </v-icon>
                   <span class="text-caption font-weight-bold text-no-wrap" :style="{ color: creditTextColor }">
                     {{ authStore.formattedCredits }}<span class="d-none d-sm-inline"> {{ t('common.min') }}</span>
                   </span>
@@ -185,9 +172,6 @@
         </div>
       </div>
     </v-app-bar>
-
-    <!-- Slide-out Videos Drawer -->
-    <VideosDrawer v-if="authStore.isAuthenticated" />
 
     <!-- Account Dialog -->
     <AccountDialog v-if="authStore.isAuthenticated" v-model="showAccountDialog" />
@@ -386,7 +370,6 @@ import { useAuthStore } from '../../stores/auth'
 import { useVideosStore } from '../../stores/videos'
 import { setAccessToken } from '../services/api.js'
 import videoService from '../services/video.service.js'
-import VideosDrawer from '../components/video/VideosDrawer.vue'
 import AccountDialog from '../components/video/AccountDialog.vue'
 import { useTvRemote } from '../composables/useTvRemote.js'
 
@@ -480,13 +463,6 @@ const creditTextColor = computed(() => {
 
 const refreshCredits = () => {
   authStore.refreshCredits(supabase)
-}
-
-const toggleVideosDrawer = () => {
-  videosStore.drawerOpen = !videosStore.drawerOpen
-  if (videosStore.drawerOpen && authStore.clientUid) {
-    videosStore.fetchVideos(authStore.clientUid)
-  }
 }
 
 const goHome = () => {
@@ -754,6 +730,56 @@ onUnmounted(() => {
   .brand-wordmark {
     font-size: 1.875rem;
     line-height: 2.25rem;
+  }
+}
+
+.credits-pill {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.credits-pill--active {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.14);
+}
+
+.credits-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+  animation: credits-live-pulse 1.3s ease-in-out infinite;
+}
+
+.credits-timer-tick {
+  animation: credits-timer-tick 1.6s ease-in-out infinite;
+}
+
+@keyframes credits-live-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.25);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes credits-timer-tick {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  25% {
+    transform: scale(1.12) rotate(-8deg);
+  }
+  75% {
+    transform: scale(1.12) rotate(8deg);
   }
 }
 </style>

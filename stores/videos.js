@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import videoService from '../app/services/video.service.js'
 import { useAuthStore } from './auth'
+import { useQuizMastery } from '../app/composables/useQuizMastery.js'
 
 export const useVideosStore = defineStore('videos', {
     state: () => ({
@@ -35,6 +36,7 @@ export const useVideosStore = defineStore('videos', {
             try {
                 const list = await videoService.listVideos(clientUid)
                 this.videos = list
+                useQuizMastery().hydrateFromProjects(list, { replace: true })
             } catch (err) {
                 console.error('[VideosStore] Error fetching videos:', err)
             } finally {
@@ -50,6 +52,7 @@ export const useVideosStore = defineStore('videos', {
                 const fullProject = await videoService.getPrivateProject(projUid)
                 if (fullProject && (!authStore.clientUid || fullProject.client_uid === authStore.clientUid)) {
                     this.activeVideo = fullProject
+                    useQuizMastery().hydrateFromProjects([fullProject])
                     return fullProject
                 }
                 return null
@@ -66,6 +69,7 @@ export const useVideosStore = defineStore('videos', {
             try {
                 await videoService.removeVideo(clientUid, projUid)
                 this.videos = this.videos.filter((v) => v.proj_uid !== projUid)
+                useQuizMastery().removeProjectMastery(projUid)
                 if (this.activeVideo?.proj_uid === projUid) {
                     this.activeVideo = null
                 }

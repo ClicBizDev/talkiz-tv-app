@@ -56,12 +56,10 @@
           <button
             v-if="invitationText"
             class="invitation-text-btn"
-            :style="suggestedQuestionBtnStyle"
             @click.stop="handleBannerClick()"
           >
-            <svg class="btn-sparkle-icon" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M10 4.5C10.6 9.3 13.7 12.4 18.5 13C13.7 13.6 10.6 16.7 10 21.5C9.4 16.7 6.3 13.6 1.5 13C6.3 12.4 9.4 9.3 10 4.5Z" />
-              <path d="M19 1.7C19.3 3.9 20.6 5.2 22.8 5.5C20.6 5.8 19.3 7.1 19 9.3C18.7 7.1 17.4 5.8 15.2 5.5C17.4 5.2 18.7 3.9 19 1.7Z" />
+            <svg class="btn-mic-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z"/>
             </svg>
             <span v-html="invitationText"></span>
           </button>
@@ -119,8 +117,8 @@
               <AiMicAnimation
                 :isPulsing="isPulsing && (bannerState === 'initial' || isPaused)"
                 :isListening="!isPaused && !isMuted && bannerState === 'conversation' && speakerState === 'listening'"
-                :isUserSpeaking="isUserSpeaking && !isPaused && !isMuted && speakerState !== 'speaking'"
-                :userAudioLevel="speakerState === 'speaking' ? 0 : userAudioLevel"
+                :isUserSpeaking="isUserSpeaking && !isPaused && !isMuted && speakerState === 'listening'"
+                :userAudioLevel="speakerState === 'listening' ? userAudioLevel : 0"
                 :isThinking="speakerState === 'thinking' && !isPaused"
                 :agentIsSpeaking="speakerState === 'speaking' && !isPaused"
                 :agentAudioLevel="agentAudioLevel"
@@ -227,17 +225,8 @@
           ▶️ {{ isFr ? 'Revoir la vidéo' : 'Rewatch video' }}
         </button>
         <button
-          v-if="quizResult.score >= 90"
           type="button"
           class="quiz-cta-btn quiz-cta-btn--primary"
-          @click.stop="startFeynmanChallenge"
-        >
-          🧠 {{ isFr ? "Expliquer à l'agent" : 'Explain to the agent' }}
-        </button>
-        <button
-          type="button"
-          class="quiz-cta-btn"
-          :class="quizResult.score >= 90 ? 'quiz-cta-btn--secondary' : 'quiz-cta-btn--primary'"
           @click.stop="startQuizSession()"
         >
           🔄 {{ isFr ? 'Retenter le quiz' : 'Retry quiz' }}
@@ -331,9 +320,17 @@ const props = defineProps({
 const emit = defineEmits(['conversation-started', 'seek-youtube', 'close'])
 
 const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+const formatLogTimestamp = () => {
+  const d = new Date()
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  const ss = String(d.getSeconds()).padStart(2, '0')
+  const ms = String(d.getMilliseconds()).padStart(3, '0')
+  return `${hh}:${mm}:${ss}.${ms}`
+}
 const devLog = (...args) => {
   if (isLocalhost) {
-    console.log('[GeminiLive]', ...args)
+    console.log(`[${formatLogTimestamp()}] [GeminiLive]`, ...args)
   }
 }
 
@@ -490,6 +487,10 @@ let hasSavedConversation = false
 let setupCompleted = false
 let retriedWithFallbackVoice = false
 let quizReconnectAttempts = 0
+let normalReconnectAttempts = 0
+let lastInitialQuestion = null
+let quizFinalizing = false
+let quizJustActivatedThisTurn = false
 let pendingSeekSeconds = null
 let pendingSeekFallbackTimer = null
 let turnCompletedForPendingSeek = false
@@ -503,6 +504,12 @@ let agentTurnInProgress = false
 let userSpokeSinceLastTurn = false
 let lastUserSpeechAtMs = 0
 let suppressPostToolAudioUntilTurnComplete = false
+let turnReceivedAudio = false
+let turnHadToolCall = false
+let silentTurnRetryCount = 0
+let explicitThinkingActive = false
+let thinkingBargeInFrames = 0
+let turnDisplayedVideoButtons = false
 
 const IDLE_AUTO_PAUSE_MS = 20000 // Auto-pause after 20s of silence to stop billing/streaming
 
@@ -518,6 +525,27 @@ const clearThinkingWatchdog = () => {
     clearTimeout(thinkingWatchdogTimer)
     thinkingWatchdogTimer = null
   }
+}
+
+const armThinkingWatchdog = (timeoutMs = 6000) => {
+  clearThinkingWatchdog()
+  thinkingWatchdogTimer = setTimeout(() => {
+    thinkingWatchdogTimer = null
+    if (speakerState.value === 'thinking' && activePlaybackSources.length === 0 && !isPaused.value) {
+      const pendingTxt = currentUserTranscript.trim()
+      if (pendingTxt.length >= 4 && silentTurnRetryCount < 1 && ws && ws.readyState === WebSocket.OPEN) {
+        silentTurnRetryCount += 1
+        devLog('🔄 Thinking watchdog: Gemini transcribed user without replying — nudging via text turn:', pendingTxt)
+        sendTextTurn(pendingTxt)
+        return
+      }
+      explicitThinkingActive = false
+      thinkingBargeInFrames = 0
+      speakerState.value = 'listening'
+      devLog('⏱️ Thinking watchdog expired -> listening')
+      resetIdleSilenceTimer()
+    }
+  }, timeoutMs)
 }
 
 const clearIdleSilenceTimer = () => {
@@ -553,6 +581,43 @@ const formatClock = (totalSeconds) => {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
+const parseTimestampToSeconds = (rawTimestamp, fallbackSeconds = null) => {
+  if (typeof rawTimestamp === 'string') {
+    const trimmed = rawTimestamp.trim().replace(/^[\[(]+|[\])]+$/g, '').trim()
+    // Exact HH:MM:SS or MM:SS
+    const clockMatch = trimmed.match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/)
+    if (clockMatch) {
+      const h = clockMatch[1] ? parseInt(clockMatch[1], 10) : 0
+      const m = parseInt(clockMatch[2], 10)
+      const s = parseInt(clockMatch[3], 10)
+      if (m < 60 && s < 60) return h * 3600 + m * 60 + s
+    }
+    // Dotted MM.SS (e.g. "17.36" when LLM uses dot instead of colon)
+    const dotMatch = trimmed.match(/^(\d{1,2})\.([0-5]\d)$/)
+    if (dotMatch) {
+      return parseInt(dotMatch[1], 10) * 60 + parseInt(dotMatch[2], 10)
+    }
+    // Spoken/compact minutes + seconds (e.g. "17m36s", "17 min 36", "17 minutes")
+    const minMatch = trimmed.match(/^(\d{1,3})\s*(?:minutes?|mins?|m)\s*(?:(?:et|and)\s*)?(?:(\d{1,2})\s*(?:secondes?|seconds?|secs?|s)?)?$/i)
+    if (minMatch) {
+      const m = parseInt(minMatch[1], 10)
+      const s = minMatch[2] ? parseInt(minMatch[2], 10) : 0
+      if (s < 60) return m * 60 + s
+    }
+    // Plain numeric string fallback
+    if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+      return Math.max(0, Math.floor(Number(trimmed) || 0))
+    }
+  }
+  if (typeof rawTimestamp === 'number' && Number.isFinite(rawTimestamp)) {
+    return Math.max(0, Math.floor(rawTimestamp))
+  }
+  if (fallbackSeconds !== undefined && fallbackSeconds !== null && Number.isFinite(Number(fallbackSeconds))) {
+    return Math.max(0, Math.floor(Number(fallbackSeconds)))
+  }
+  return null
+}
+
 const findBestLabelFromKb = (targetSeconds) => {
   const kb = props.projectConfig?.proj_kb_content || ''
   if (!kb) return ''
@@ -580,14 +645,21 @@ const findBestLabelFromKb = (targetSeconds) => {
 const addTimestampAction = (seconds, label = '') => {
   const sec = Math.max(0, Math.floor(Number(seconds) || 0))
   const clock = formatClock(sec)
-  let cleanLabel = (label || '').replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '').replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '').trim()
+  let cleanLabel = (label || '')
+    .replace(/[\[(][^\]()]*\d{1,2}:\d{2}[^\]()]*[\])]/g, '')
+    .replace(/\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b/g, '')
+    .replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '')
+    .trim()
   if (!cleanLabel) {
     cleanLabel = findBestLabelFromKb(sec) || 'Voir ce passage'
   }
-  const existingIdx = timestampActions.value.findIndex((a) => Math.abs(a.seconds - sec) <= 3)
+  const normalizedNew = cleanLabel.toLowerCase()
+  const existingIdx = timestampActions.value.findIndex(
+    (a) => Math.abs(a.seconds - sec) <= 12 || (cleanLabel !== 'Voir ce passage' && a.label.toLowerCase() === normalizedNew)
+  )
   if (existingIdx !== -1) {
-    // Upgrade label if a richer explicit label arrives
-    if (label && cleanLabel && timestampActions.value[existingIdx].label !== cleanLabel) {
+    // Upgrade label/timestamp if a richer explicit label arrives from tool call
+    if (label && cleanLabel) {
       const updated = [...timestampActions.value]
       updated[existingIdx] = { seconds: sec, clock, label: cleanLabel }
       timestampActions.value = updated
@@ -732,9 +804,9 @@ const buildSystemInstruction = () => {
   const quizRules = `QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
 - Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
   1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
-  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. "Question 2 :", "Question 3 :", "Question 4 :", "Question 5 :") so you and the user always stay in sync.
-  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(seconds, label) to show the passage.)
-  4. END OF QUIZ (ONLY AFTER USER ANSWERS QUESTION 5): Once the user has answered Question 5, call finish_quiz(scorePercent, answers, feedbackSummary) FIRST (BEFORE speaking), with the evaluation of all 5 questions (timestampSeconds = exact development timestamp in the video where that point is explained, NEVER the intro teaser). Then, in ONE single warm reply: (a) first give brief spoken feedback/correction on their answer to Question 5 ("Bravo ! ..." / "Presque ! ..." / "En fait, ..."), AND (b) warmly announce their final score and level ONCE in 1-2 short sentences. NEVER skip the Question 5 feedback and NEVER repeat the summary.`
+  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. "Question 2 :", "Question 3 :", "Question 4 :", "Question 5 :") so you and the user always stay in sync. CRITICAL FOR QUESTION 5: When asking Question 5, STOP SPEAKING IMMEDIATELY after the "?" of Question 5 and wait silently for the user's spoken answer — NEVER say "Le quiz est terminé" or "The quiz is complete" in the same turn where you ask Question 5!
+  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. Whenever giving a correction for a partial or wrong answer, include the exact video timestamp (mm:ss) where that point is explained (NOT the intro teaser). (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(timestamp, label) to show the passage.)
+  4. END OF QUIZ (ONLY IN A SEPARATE TURN AFTER THE USER HAS SPOKEN THEIR ANSWER TO QUESTION 5): NEVER conclude the quiz in the same turn you ask Question 5. ONLY AFTER the user has actually answered Question 5, in ONE single warm spoken reply: (a) first give brief spoken feedback/correction on their answer to Question 5 ("Bravo ! ..." / "Presque ! ..." / "En fait, ..." with timestamp [mm:ss] if partial or wrong), AND (b) conclude in 1 short encouraging sentence saying their exact score and key passages to review are now displayed on screen — NEVER calculate, guess, or state a numeric score/percentage out loud and NEVER call any tool.`
 
   const kbAppendix = useRag.value
     ? `\n- For any question about the video's content, facts, timestamps, or quotes, ALWAYS call search_video_knowledge first before answering.`
@@ -767,8 +839,8 @@ STRICT GROUNDING & WEB SEARCH RULES:
     prompt += `
 VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 - FULL-VIDEO SCAN RULE: Most YouTube videos begin with a short intro or table of contents (e.g. first 0:00–0:45) that merely previews or lists the topics. NEVER point to the intro/teaser timestamps when the user asks for the passages, steps, tricks, or sections! ALWAYS read through the ENTIRE transcript/knowledge base to the very end to find the ACTUAL timestamps where each topic is fully developed, demonstrated, or explained.
-- CLICKABLE BUTTONS RULE: Whenever you identify one or more relevant moments/sections in the video (e.g. the 3 tricks, the 3 topics, a specific explanation), ALWAYS call display_video_buttons(moments) FIRST (before finishing your spoken sentence) with a clear, natural title for each moment (in the user's language, e.g. "La pièce qui traverse le verre", NEVER a timestamp like "Watch at 02:15"). NEVER repeat your closing sentence or question after calling display_video_buttons.
-- DIRECT PLAYBACK RULE: Whenever the user explicitly asks to watch, play, show, or jump to a specific moment in the video, call seek_youtube_video(seconds, label) with the ACTUAL development timestamp (not the intro) and give a brief confirmation — the video will start automatically right after you finish speaking.`
+- CLICKABLE BUTTONS RULE: Whenever you identify one or more relevant moments/sections in the video (e.g. the 3 tricks, the 3 topics, a specific explanation), ALWAYS call display_video_buttons(timestamps, labels) FIRST (before finishing your spoken sentence), copying each exact MM:SS timestamp verbatim from the transcript (e.g. timestamps="02:15, 05:40", NEVER converting to seconds) with a clear, natural title for each moment separated by " | " (in the user's language, e.g. labels="La pièce qui traverse le verre | Le foulard rouge", NEVER a timestamp like "Watch at 02:15"). NEVER repeat your closing sentence or question after calling display_video_buttons.
+- DIRECT PLAYBACK RULE: Whenever the user explicitly asks to watch, play, show, or jump to a specific moment in the video, call seek_youtube_video(timestamp, label) with the ACTUAL development MM:SS timestamp copied verbatim from the transcript (not the intro) and give a brief confirmation — the video will start automatically right after you finish speaking.`
   }
 
   prompt += `\n${quizRules}${kbAppendix}`
@@ -777,42 +849,6 @@ VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 }
 
 const buildToolDeclarations = () => {
-  const finishQuizDecl = {
-    name: 'finish_quiz',
-    description: 'Call this ONCE ONLY AFTER the user has answered the 5th quiz question to display the Mastery Score Card with the results of all 5 questions.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        scorePercent: { type: 'NUMBER', description: 'Final score percentage from 0 to 100 (correct=20, partial=10, wrong=0 per question)' },
-        feedbackSummary: { type: 'STRING', description: 'Short 1-2 sentence encouraging summary in the user language' },
-        answers: {
-          type: 'ARRAY',
-          description: 'Ordered evaluation of the 5 quiz questions (1 to 5)',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              questionNumber: { type: 'NUMBER', description: 'Question number from 1 to 5' },
-              result: {
-                type: 'STRING',
-                description: '"correct" (1 pt), "partial" (0.5 pt), or "wrong" (0 pt)',
-              },
-              topic: {
-                type: 'STRING',
-                description: 'Short descriptive title of the concept tested in the user language (NO timestamp numbers)',
-              },
-              timestampSeconds: {
-                type: 'NUMBER',
-                description: 'Exact timestamp in seconds in the video where this concept is explained (NOT the intro)',
-              },
-            },
-            required: ['questionNumber', 'result', 'topic'],
-          },
-        },
-      },
-      required: ['scorePercent', 'feedbackSummary'],
-    },
-  }
-
   const ragSearchDecl = {
     name: 'search_video_knowledge',
     description: 'Search the YouTube video transcript and visual summary for facts, quotes, or timestamps.',
@@ -827,31 +863,32 @@ const buildToolDeclarations = () => {
 
   const seekYoutubeDecl = {
     name: 'seek_youtube_video',
-    description: 'Jump and play the embedded YouTube video at a specific timestamp in seconds. MUST be called when the user explicitly asks to watch, play, or jump to a specific moment.',
+    description: 'Jump and play the embedded YouTube video at a specific timestamp. MUST be called when the user explicitly asks to watch, play, or jump to a specific moment.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        seconds: { type: 'NUMBER', description: 'Timestamp in seconds where the topic is actually explained/developed (NOT the intro)' },
+        timestamp: {
+          type: 'STRING',
+          description: 'Exact video timestamp copied verbatim from the transcript in MM:SS or HH:MM:SS format (e.g. "17:36", "09:48", "1:05:20"). NEVER convert minutes to seconds yourself.',
+        },
         label: { type: 'STRING', description: 'Clear descriptive title of this moment in the user language (NO timestamp numbers)' },
       },
-      required: ['seconds', 'label'],
+      required: ['timestamp', 'label'],
     },
   }
 
   if (quizActive.value) {
-    const quizDecls = [finishQuizDecl]
+    const quizDecls = []
     if (useRag.value) quizDecls.push(ragSearchDecl)
     if (props.hasEmbeddedYoutubePlayer) quizDecls.push(seekYoutubeDecl)
-    return [{ functionDeclarations: quizDecls }]
+    return quizDecls.length > 0 ? [{ functionDeclarations: quizDecls }] : undefined
   }
 
   const decls = [
     {
       name: 'end_conversation',
       description: 'Call this when the user says goodbye or wants to end the voice conversation.',
-      parameters: { type: 'OBJECT', properties: {} },
     },
-    finishQuizDecl,
   ]
 
   if (useRag.value) {
@@ -865,20 +902,16 @@ const buildToolDeclarations = () => {
       parameters: {
         type: 'OBJECT',
         properties: {
-          moments: {
-            type: 'ARRAY',
-            description: 'Ordered list of video moments to display as buttons',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                seconds: { type: 'NUMBER', description: 'Exact timestamp in seconds where the topic is actually explained/developed' },
-                label: { type: 'STRING', description: 'Clear descriptive title of this moment in the user language (NO timestamp numbers in the label)' },
-              },
-              required: ['seconds', 'label'],
-            },
+          timestamps: {
+            type: 'STRING',
+            description: 'Comma-separated exact MM:SS or HH:MM:SS timestamps copied verbatim from the transcript (e.g. "02:15, 05:40, 17:36"). NEVER convert minutes to seconds.',
+          },
+          labels: {
+            type: 'STRING',
+            description: 'Pipe-separated (|) short descriptive titles in the user language in the exact same order as timestamps (e.g. "Choix des pâtes | Volume de liquide | Cuisson à la poêle"). NO timestamp numbers in titles.',
           },
         },
-        required: ['moments'],
+        required: ['timestamps', 'labels'],
       },
     })
     decls.push(seekYoutubeDecl)
@@ -917,6 +950,21 @@ const stopScheduledAudio = () => {
     nextPlaybackTime = playbackContext.currentTime
   }
   agentAudioLevel.value = 0
+}
+
+const waitForAudioPlaybackComplete = (maxWaitMs = 15000) => {
+  return new Promise((resolve) => {
+    const start = Date.now()
+    const check = () => {
+      const remainingSec = playbackContext ? (nextPlaybackTime - playbackContext.currentTime) : 0
+      if ((activePlaybackSources.length === 0 && remainingSec <= 0.05) || Date.now() - start >= maxWaitMs) {
+        setTimeout(resolve, 150)
+        return
+      }
+      setTimeout(check, 100)
+    }
+    check()
+  })
 }
 
 const enqueuePcm24kAudio = (base64Data) => {
@@ -1044,7 +1092,27 @@ const handleCapturedPcmChunk = (input) => {
       return
     }
     devLog('🗣️ User barge-in detected while agent speaking (rms=' + rms.toFixed(3) + ')')
+  } else if (speakerState.value === 'thinking') {
+    userAudioLevel.value = 0
+    isUserSpeaking.value = false
+    if (!explicitThinkingActive && rms > 0.042) {
+      thinkingBargeInFrames += 1
+      if (thinkingBargeInFrames >= 3) {
+        thinkingBargeInFrames = 0
+        userSpokeSinceLastTurn = true
+        lastUserSpeechAtMs = Date.now()
+        clearIdleSilenceTimer()
+        clearThinkingWatchdog()
+        speakerState.value = 'listening'
+      } else {
+        return
+      }
+    } else {
+      thinkingBargeInFrames = 0
+      return
+    }
   } else {
+    thinkingBargeInFrames = 0
     userAudioLevel.value = Math.min(1, rms * 5)
     const speakingNow = rms > 0.024
     isUserSpeaking.value = speakingNow
@@ -1054,29 +1122,26 @@ const handleCapturedPcmChunk = (input) => {
       lastUserSpeechAtMs = Date.now()
       clearIdleSilenceTimer()
       clearThinkingWatchdog()
-      if (speakerState.value === 'thinking') {
-        speakerState.value = 'listening'
-      }
     } else if (
       userSpokeSinceLastTurn &&
       speakerState.value === 'listening' &&
       activePlaybackSources.length === 0 &&
-      Date.now() - lastUserSpeechAtMs >= 450
+      Date.now() - lastUserSpeechAtMs >= 1100
     ) {
       // Show thinking animation while Gemini processes the user's utterance
       speakerState.value = 'thinking'
+      userAudioLevel.value = 0
+      isUserSpeaking.value = false
       markCurrentQuizStepAnswered()
       userSpokeSinceLastTurn = false
-      devLog('💭 State -> thinking (user stopped speaking)')
-      // Safety watchdog: if it was only brief ambient noise and Gemini sends nothing within 3.5s, return to listening
-      clearThinkingWatchdog()
-      thinkingWatchdogTimer = setTimeout(() => {
-        thinkingWatchdogTimer = null
-        if (speakerState.value === 'thinking' && activePlaybackSources.length === 0 && !isPaused.value) {
-          speakerState.value = 'listening'
-          resetIdleSilenceTimer()
-        }
-      }, 3500)
+      ws.send(JSON.stringify({
+        realtimeInput: {
+          audioStreamEnd: true,
+        },
+      }))
+      devLog('💭 State -> thinking (user stopped speaking, sent audioStreamEnd)')
+      armThinkingWatchdog(currentUserTranscript.trim() ? 12000 : 6000)
+      return
     }
   }
 
@@ -1150,7 +1215,12 @@ const handleToolCall = async (toolCall) => {
   const calls = toolCall?.functionCalls || []
   if (!calls.length || !ws || ws.readyState !== WebSocket.OPEN) return
 
+  turnHadToolCall = true
+  explicitThinkingActive = true
+  thinkingBargeInFrames = 0
+  clearIdleSilenceTimer()
   speakerState.value = 'thinking'
+  armThinkingWatchdog(15000)
   const responses = []
 
   for (const call of calls) {
@@ -1171,13 +1241,34 @@ const handleToolCall = async (toolCall) => {
           context: chunks.map((c) => c.content || c).join('\n\n') || 'No matching passage found in the video.',
         }
       } else if (fnName === 'display_video_buttons') {
-        const moments = Array.isArray(args.moments) ? args.moments : []
-        if (moments.length > 0) {
-          timestampActions.value = []
-          for (const item of moments) {
-            if (item && item.seconds !== undefined) {
-              addTimestampAction(item.seconds, item.label || '')
+        const parsedItems = []
+        if (typeof args.timestamps === 'string' && args.timestamps.trim()) {
+          const rawTs = args.timestamps.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean)
+          const rawLabels = typeof args.labels === 'string' && args.labels.trim()
+            ? (args.labels.includes('|') ? args.labels.split('|') : args.labels.split(',')).map((s) => s.trim())
+            : []
+          rawTs.forEach((ts, idx) => {
+            const sec = parseTimestampToSeconds(ts)
+            if (sec !== null) {
+              parsedItems.push({ sec, label: rawLabels[idx] || '' })
             }
+          })
+        } else if (Array.isArray(args.moments) && args.moments.length > 0) {
+          for (const item of args.moments) {
+            if (!item) continue
+            const sec = parseTimestampToSeconds(item.timestamp, item.seconds)
+            if (sec !== null) {
+              parsedItems.push({ sec, label: item.label || '' })
+            }
+          }
+        }
+        if (parsedItems.length > 0) {
+          timestampActions.value = []
+          for (const { sec, label } of parsedItems) {
+            addTimestampAction(sec, label)
+          }
+          if (timestampActions.value.length > 0) {
+            turnDisplayedVideoButtons = true
           }
         }
         if (currentAiTranscript.trim().length > 15) {
@@ -1189,7 +1280,8 @@ const handleToolCall = async (toolCall) => {
           note: 'Buttons are already visible on screen. Do NOT repeat any sentence you already started or said.',
         }
       } else if (fnName === 'seek_youtube_video') {
-        const sec = Math.max(0, Math.floor(Number(args.seconds) || 0))
+        const parsedSec = parseTimestampToSeconds(args.timestamp, args.seconds)
+        const sec = parsedSec !== null ? parsedSec : 0
         addTimestampAction(sec, args.label || '')
         // Defer video start until Gemini finishes speaking its current sentence
         scheduleSeekAfterSpeech(sec)
@@ -1305,6 +1397,12 @@ const handleToolCall = async (toolCall) => {
 // ── WebSocket Lifecycle ────────────────────────────────────────────────────
 const sendTextTurn = (text) => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return
+  explicitThinkingActive = true
+  thinkingBargeInFrames = 0
+  userSpokeSinceLastTurn = false
+  clearIdleSilenceTimer()
+  speakerState.value = 'thinking'
+  armThinkingWatchdog(15000)
   ws.send(JSON.stringify({
     clientContent: {
       turns: [{ role: 'user', parts: [{ text }] }],
@@ -1379,30 +1477,99 @@ const markCurrentQuizStepAnswered = () => {
 const extractQuizStepTopicFromAi = (aiText = '', stepIdx = 0, sec = null) => {
   const raw = String(aiText || '').trim()
   const clockSuffix = sec !== null ? ` (${formatClock(sec)})` : ''
-  const fallback = `Question ${stepIdx + 1}${clockSuffix}`
+  const kbFallback = sec !== null ? findBestLabelFromKb(sec) : ''
+  const fallback = kbFallback ? `${kbFallback}${clockSuffix}` : `Question ${stepIdx + 1}${clockSuffix}`
   if (!raw) return fallback
 
-  const nextQMatch = raw.match(/\b(?:question\s*[2-5]|deuxi[èe]me|troisi[èe]me|quatri[èe]me|cinqui[èe]me|derni[èe]re\s+question|passons\s+[àa]|continuons\s+avec|enfin\s*,?\s*question|next\s+question|second|third|fourth|fifth|final\s+question)\b/i)
-  let cleaned = nextQMatch && nextQMatch.index !== undefined ? raw.slice(0, nextQMatch.index) : raw
+  // Cut off any next-question transition or end-of-quiz wrap-up
+  const cutMatch = raw.match(/\b(?:question\s*[2-5]|deuxi[èe]me\s+question|troisi[èe]me\s+question|quatri[èe]me\s+question|cinqui[èe]me\s+question|derni[èe]re\s+question|passons\s+[àa]|continuons\s+avec|enfin\s*,?\s*question|le\s+quiz\s+est\s+termin[ée]|votre\s+score\s+exact|ton\s+score\s+exact|the\s+quiz\s+is\s+(?:complete|over|finished)|your\s+exact\s+score|next\s+question|final\s+question)\b/i)
+  let section = cutMatch && cutMatch.index !== undefined ? raw.slice(0, cutMatch.index) : raw
 
-  cleaned = cleaned
-    .replace(/^(?:(?:bravo|exact|correct|presque|en partie|partiellement|c['’]est bien|c['’]est exact|c['’]est vrai|tout [àa] fait|non|en fait|ce n['’]est pas(?: tout [àa] fait)?(?: [çc]a)?|pas exactement|pas tout [àa] fait|dommage|malheureusement|tu as raison|vous avez raison|actually|not quite|that['’]s right|wrong|correct|almost|partially)[,!.\s:-]*)+/gi, '')
-    .replace(/\([^)]*\d{1,2}:\d{2}[^)]*\)/g, '')
-    .replace(/\b\d{1,2}:\d{2}\b/g, '')
+  // Strip both bracketed [mm:ss] and parenthesized (mm:ss) and bare timestamps
+  section = section
+    .replace(/[\[(][^\]()]*\d{1,2}:\d{2}[^\]()]*[\])]/g, '')
+    .replace(/\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b/g, '')
     .replace(/\s+/g, ' ')
     .trim()
 
-  const firstSentence = cleaned.split(/(?<=[.!?])\s+/)[0]?.trim() || cleaned
-  cleaned = firstSentence.replace(/[.!?,;:\s]+$/, '').trim()
+  const fillerPrefixRe = /^(?:(?:bravo|exact|exactement|correct|presque|en partie|partiellement|pas\s+de\s+souci|pas\s+de\s+probl[èe]me|aucun\s+souci|aucun\s+probl[èe]me|ce\s+n['’]est\s+pas\s+grave|c['’]est\s+pas\s+grave|ne\s+t['’]inqui[èe]te\s+pas|ne\s+vous\s+inqui[ée]tez\s+pas|t['’]inqui[èe]te\s+pas|ce\s+n['’]est\s+rien|c['’]est\s+normal|bien\s+essay[ée]|bonne\s+tentative|c['’]est\s+une\s+bonne\s+piste|vous\s+y\s+[êe]tes\s+presque|tu\s+y\s+es\s+presque|on\s+y\s+est\s+presque|c['’]est\s+bien|c['’]est\s+exact|c['’]est\s+vrai|tout\s+[àa]\s+fait|tr[èe]s\s+bien|d['’]accord|ok(?:ay)?|non|en\s+fait|ce\s+n['’]est\s+pas(?:\s+tout\s+[àa]\s+fait)?(?:\s+[çc]a)?|pas\s+exactement|pas\s+tout\s+[àa]\s+fait|dommage|malheureusement|tu\s+as\s+raison|vous\s+avez\s+raison|merci(?:\s+pour\s+(?:ta|votre)\s+r[ée]ponse)?|no\s+worries|no\s+problem|not\s+a\s+problem|that['’]s\s+okay|it['’]s\s+okay|don['’]t\s+worry|never\s+mind|good\s+try|nice\s+try|actually|not\s+quite|that['’]s\s+right|wrong|almost|partially)[,!.\s:-]*)+/gi
 
-  if (cleaned.length < 8) return fallback
+  const sentences = section
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.replace(fillerPrefixRe, '').replace(/[.!?,;:\s]+$/, '').trim())
+    .filter(Boolean)
+
+  // Pick the first substantive sentence (at least 14 chars and 3 words)
+  let picked = sentences.find((s) => s.length >= 14 && s.split(/\s+/).length >= 3) || ''
+  if (!picked) {
+    picked = sentences.find((s) => s.length >= 10) || ''
+  }
+  if (!picked) return fallback
 
   const maxLen = 78
-  if (cleaned.length > maxLen) {
-    cleaned = cleaned.slice(0, maxLen).replace(/\s+\S*$/, '').trim() + '…'
+  if (picked.length > maxLen) {
+    picked = picked.slice(0, maxLen).replace(/\s+\S*$/, '').trim() + '…'
   }
-  const capitalized = cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+  const capitalized = picked.charAt(0).toUpperCase() + picked.slice(1)
   return `${capitalized}${clockSuffix}`
+}
+
+const evaluateQuizTurn = (evalUserText, aiText) => {
+  if (!quizActive.value || quizAnsweredCount.value >= 5) return false
+  const cleanUser = String(evalUserText || '').trim()
+  const cleanAi = String(aiText || '').trim()
+  if (!cleanUser || !cleanAi) return false
+
+  const idx = quizAnsweredCount.value
+  const updated = [...quizSteps.value]
+  if (isQuizClarificationTurn(cleanUser, cleanAi)) {
+    if (updated[idx] && updated[idx].status === 'answered') {
+      updated[idx] = { ...updated[idx], status: 'pending' }
+      quizSteps.value = updated
+    }
+    return false
+  }
+
+  const applyStepEval = (stepIdx) => {
+    if (updated[stepIdx] && (updated[stepIdx].status === 'pending' || updated[stepIdx].status === 'answered')) {
+      const detectedSecs = extractTimestampsFromText(cleanAi)
+      const firstSec = detectedSecs.length > 0 && updated[stepIdx].seconds === null ? detectedSecs[0] : updated[stepIdx].seconds
+      const stepTopic = updated[stepIdx].topic || extractQuizStepTopicFromAi(cleanAi, stepIdx, firstSec)
+      updated[stepIdx] = {
+        ...updated[stepIdx],
+        status: inferQuizStepStatus(cleanUser, cleanAi),
+        seconds: firstSec,
+        topic: stepTopic,
+      }
+    }
+  }
+
+  const nextQFromAi = detectNextQuestionNumberFromAi(cleanAi)
+  if (nextQFromAi !== null) {
+    const targetCount = Math.max(0, Math.min(5, nextQFromAi - 1))
+    if (targetCount === idx) {
+      if (updated[idx] && updated[idx].status === 'answered') {
+        updated[idx] = { ...updated[idx], status: 'pending' }
+        quizSteps.value = updated
+      }
+    } else if (targetCount > idx) {
+      applyStepEval(idx)
+      quizSteps.value = updated
+      quizAnsweredCount.value = targetCount
+    } else {
+      if (updated[targetCount] && updated[targetCount].status !== 'pending') {
+        updated[targetCount] = { ...updated[targetCount], status: 'pending' }
+        quizSteps.value = updated
+      }
+      quizAnsweredCount.value = targetCount
+    }
+  } else {
+    applyStepEval(idx)
+    quizSteps.value = updated
+    quizAnsweredCount.value = idx + 1
+  }
+
+  return quizActive.value && !quizResult.value && quizAnsweredCount.value >= 5
 }
 
 const finalizeQuizFromLocalSteps = (feedbackText = '') => {
@@ -1428,6 +1595,31 @@ const finalizeQuizFromLocalSteps = (feedbackText = '') => {
     missedMoments,
   }
   quizActive.value = false
+}
+
+const activateVoiceTriggeredQuizIfNeeded = (userText, aiText) => {
+  if (quizActive.value) return false
+  const cleanUser = String(userText || '').trim()
+  const cleanAi = String(aiText || '').trim()
+
+  const userAskedForQuiz = /\b((?:fais|fait|faire|lance|lancer|commence|commencer|d[ée]marre|d[ée]marrer|refais|refaire|start|begin|run|do|give\s+me|let['’]s\s+do)\b[^.?!]{0,25}\bquizz?|un\s+(?:petit\s+)?quizz?\b|teste[rz]?\s+(?:mon|mes)\s+(?:savoir|connaissances?)|test\s+my\s+knowledge)\b/i.test(cleanUser)
+  const aiStartedQuiz = /\b(c['’]est parti pour\s+(?:un\s+quizz?|le\s+quizz?|5\s+questions)|let['’]s\s+(?:start|begin|do)\s+(?:the|a)\s+quiz|let['’]s\s+test\s+your\s+knowledge|question\s*(?:n[°o]\s*)?1\s*[:?\-]|premi[èe]re\s+question\s*[:?\-]|first\s+question\s*[:?\-])\b/i.test(cleanAi)
+
+  if (!aiStartedQuiz && !(userAskedForQuiz && cleanAi.length > 0)) return false
+
+  quizResult.value = null
+  activeQuestionText.value = ''
+  pendingQuizUserAnswer = ''
+  quizSteps.value = createEmptyQuizSteps()
+  quizAnsweredCount.value = 0
+  quizReconnectAttempts = 0
+  normalReconnectAttempts = 0
+  quizFinalizing = false
+  timestampActions.value = []
+  quizActive.value = true
+  quizJustActivatedThisTurn = true
+  devLog('🎯 Voice-triggered Quiz detected — activating 5-question tracker')
+  return true
 }
 
 const handleServerMessage = async (rawData) => {
@@ -1504,13 +1696,20 @@ const handleServerMessage = async (rawData) => {
 
   if (sc.interrupted) {
     devLog('⚡ Agent INTERRUPTED by user/audio')
-    if (currentAiTranscript.trim()) {
-      const partialAi = currentAiTranscript.trim()
-      devLog('🤖 AI (interrupted):', partialAi)
-      transcriptEntries.push({ role: 'assistant', content: partialAi })
-      currentAiTranscript = ''
+    const cleanedPartialAi = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
+    if (cleanedPartialAi) {
+      devLog('🤖 AI (interrupted):', cleanedPartialAi)
+      transcriptEntries.push({ role: 'assistant', content: cleanedPartialAi })
     }
+    currentAiTranscript = ''
     suppressPostToolAudioUntilTurnComplete = false
+    quizJustActivatedThisTurn = false
+    pendingQuizUserAnswer = ''
+    turnReceivedAudio = false
+    turnHadToolCall = false
+    explicitThinkingActive = false
+    thinkingBargeInFrames = 0
+    turnDisplayedVideoButtons = false
     stopScheduledAudio()
     speakerState.value = 'listening'
     return
@@ -1518,14 +1717,23 @@ const handleServerMessage = async (rawData) => {
 
   if (sc.inputTranscription?.text) {
     currentUserTranscript += sc.inputTranscription.text
+    if (speakerState.value === 'thinking') {
+      armThinkingWatchdog(15000)
+    }
   }
   if (sc.outputTranscription?.text && !suppressPostToolAudioUntilTurnComplete) {
-    markCurrentQuizStepAnswered()
-    currentAiTranscript += sc.outputTranscription.text
-    if (props.hasEmbeddedYoutubePlayer) {
-      const detected = extractTimestampsFromText(currentAiTranscript)
-      for (const sec of detected) {
-        addTimestampAction(sec)
+    const cleanedOut = sc.outputTranscription.text.replace(/<ctrl\d+>/gi, '')
+    if (cleanedOut.length > 0) {
+      currentAiTranscript += cleanedOut
+      if (!quizActive.value) {
+        activateVoiceTriggeredQuizIfNeeded(currentUserTranscript, currentAiTranscript)
+      }
+      markCurrentQuizStepAnswered()
+      if (props.hasEmbeddedYoutubePlayer && !quizActive.value && !turnDisplayedVideoButtons) {
+        const detected = extractTimestampsFromText(currentAiTranscript)
+        for (const sec of detected) {
+          addTimestampAction(sec)
+        }
       }
     }
   }
@@ -1538,6 +1746,11 @@ const handleServerMessage = async (rawData) => {
   if (sc.modelTurn?.parts) {
     for (const part of sc.modelTurn.parts) {
       if (part.inlineData?.mimeType?.startsWith('audio/') && part.inlineData?.data) {
+        turnReceivedAudio = true
+        silentTurnRetryCount = 0
+        normalReconnectAttempts = 0
+        explicitThinkingActive = false
+        thinkingBargeInFrames = 0
         markCurrentQuizStepAnswered()
         enqueuePcm24kAudio(part.inlineData.data)
       }
@@ -1548,80 +1761,77 @@ const handleServerMessage = async (rawData) => {
     agentTurnInProgress = false
     userSpokeSinceLastTurn = false
     suppressPostToolAudioUntilTurnComplete = false
+    const hadAudio = turnReceivedAudio
+    const hadTool = turnHadToolCall
+    turnReceivedAudio = false
+    turnHadToolCall = false
+    explicitThinkingActive = false
+    thinkingBargeInFrames = 0
+    const displayedButtonsThisTurn = turnDisplayedVideoButtons
+    turnDisplayedVideoButtons = false
+    const wasJustActivated = quizJustActivatedThisTurn
+    quizJustActivatedThisTurn = false
     const lastUserText = currentUserTranscript.trim()
-    const lastAiText = currentAiTranscript.trim()
+    const lastAiText = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
     if (lastUserText) {
       devLog('🧑 USER:', lastUserText)
       transcriptEntries.push({ role: 'user', content: lastUserText })
       currentUserTranscript = ''
-      if (quizActive.value && quizAnsweredCount.value < 5) {
+      if (quizActive.value && !wasJustActivated && quizAnsweredCount.value < 5) {
         pendingQuizUserAnswer = pendingQuizUserAnswer
           ? `${pendingQuizUserAnswer} ${lastUserText}`
           : lastUserText
       }
     }
-    if (quizActive.value && quizAnsweredCount.value < 5 && pendingQuizUserAnswer && lastAiText) {
+    if (
+      lastUserText.length >= 4 &&
+      !hadAudio &&
+      !lastAiText &&
+      !hadTool &&
+      silentTurnRetryCount < 1 &&
+      bannerState.value === 'conversation' &&
+      !isPaused.value
+    ) {
+      silentTurnRetryCount += 1
+      currentAiTranscript = ''
+      devLog('🔄 Gemini returned silent/control-token turn — auto-retrying via text turn:', lastUserText)
+      sendTextTurn(lastUserText)
+      return
+    }
+    if (hadAudio || lastAiText) {
+      silentTurnRetryCount = 0
+    }
+    if (wasJustActivated) {
+      pendingQuizUserAnswer = ''
+    } else if (quizActive.value && quizAnsweredCount.value < 5 && pendingQuizUserAnswer && lastAiText) {
       const evalUserText = pendingQuizUserAnswer
       pendingQuizUserAnswer = ''
-      const idx = quizAnsweredCount.value
-      const updated = [...quizSteps.value]
-      if (isQuizClarificationTurn(evalUserText, lastAiText)) {
-        if (updated[idx] && updated[idx].status === 'answered') {
-          updated[idx] = { ...updated[idx], status: 'pending' }
-          quizSteps.value = updated
-        }
-      } else {
-        const applyStepEval = (stepIdx) => {
-          if (updated[stepIdx] && (updated[stepIdx].status === 'pending' || updated[stepIdx].status === 'answered')) {
-            const detectedSecs = extractTimestampsFromText(lastAiText)
-            const firstSec = detectedSecs.length > 0 && updated[stepIdx].seconds === null ? detectedSecs[0] : updated[stepIdx].seconds
-            const stepTopic = updated[stepIdx].topic || extractQuizStepTopicFromAi(lastAiText, stepIdx, firstSec)
-            updated[stepIdx] = {
-              ...updated[stepIdx],
-              status: inferQuizStepStatus(evalUserText, lastAiText),
-              seconds: firstSec,
-              topic: stepTopic,
-            }
+      const quizCompletedNow = evaluateQuizTurn(evalUserText, lastAiText)
+      if (quizCompletedNow && !quizFinalizing) {
+        quizFinalizing = true
+        ;(async () => {
+          await waitForAudioPlaybackComplete()
+          if (quizActive.value && !quizResult.value) {
+            finalizeQuizFromLocalSteps('')
           }
-        }
-        const nextQFromAi = detectNextQuestionNumberFromAi(lastAiText)
-        if (nextQFromAi !== null) {
-          const targetCount = Math.max(0, Math.min(5, nextQFromAi - 1))
-          if (targetCount === idx) {
-            if (updated[idx] && updated[idx].status === 'answered') {
-              updated[idx] = { ...updated[idx], status: 'pending' }
-              quizSteps.value = updated
-            }
-          } else if (targetCount > idx) {
-            applyStepEval(idx)
-            quizSteps.value = updated
-            quizAnsweredCount.value = targetCount
-          } else {
-            if (updated[targetCount] && updated[targetCount].status !== 'pending') {
-              updated[targetCount] = { ...updated[targetCount], status: 'pending' }
-              quizSteps.value = updated
-            }
-            quizAnsweredCount.value = targetCount
-          }
-        } else {
-          applyStepEval(idx)
-          quizSteps.value = updated
-          quizAnsweredCount.value = idx + 1
-        }
-        if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 5) {
-          finalizeQuizFromLocalSteps(lastAiText)
-        }
+          quizFinalizing = false
+        })()
       }
+    } else if (!quizActive.value && lastAiText) {
+      activateVoiceTriggeredQuizIfNeeded(lastUserText, lastAiText)
+      quizJustActivatedThisTurn = false
     }
     if (lastAiText) {
       devLog('🤖 AI:', lastAiText)
       transcriptEntries.push({ role: 'assistant', content: lastAiText })
       currentAiTranscript = ''
       // Always extract any spoken timestamps into clickable jump buttons
-      if (props.hasEmbeddedYoutubePlayer) {
+      if (props.hasEmbeddedYoutubePlayer && !quizActive.value) {
         const detected = extractTimestampsFromText(lastAiText)
-        for (const sec of detected) {
-          addTimestampAction(sec)
+        if (!displayedButtonsThisTurn) {
+          for (const sec of detected) {
+            addTimestampAction(sec)
+          }
         }
         // Fallback: if user explicitly asked to show/watch/play and Gemini spoke a timestamp without calling seek_youtube_video
         if (
@@ -1632,6 +1842,8 @@ const handleServerMessage = async (rawData) => {
           scheduleSeekAfterSpeech(detected[0])
         }
       }
+    } else {
+      currentAiTranscript = ''
     }
     if (pendingEndConversation) {
       turnCompletedForPendingEnd = true
@@ -1644,8 +1856,10 @@ const handleServerMessage = async (rawData) => {
         flushPendingSeekIfReady()
       }
     } else if (activePlaybackSources.length === 0 && !isPaused.value) {
+      clearThinkingWatchdog()
       isSearchingWeb.value = false
       speakerState.value = 'listening'
+      resetIdleSilenceTimer()
     }
   }
 }
@@ -1683,9 +1897,18 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   }
   userSpokeSinceLastTurn = false
   pendingQuizUserAnswer = ''
+  quizFinalizing = false
+  quizJustActivatedThisTurn = false
   suppressPostToolAudioUntilTurnComplete = false
+  turnReceivedAudio = false
+  turnHadToolCall = false
+  silentTurnRetryCount = 0
+  explicitThinkingActive = false
+  thinkingBargeInFrames = 0
+  turnDisplayedVideoButtons = false
   isSearchingWeb.value = false
   pendingInitialQuestion = initialQuestion
+  lastInitialQuestion = initialQuestion
   bannerState.value = 'connecting'
 
   const voiceToUse = forcedVoice || resolveGeminiVoice(props.voiceType)
@@ -1700,8 +1923,10 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
     }
 
     ws = new WebSocket(data.wsUrl)
+    const currentWs = ws
 
     ws.onopen = () => {
+      const toolsList = buildToolDeclarations()
       const setupPayload = {
         setup: {
           model: data.model,
@@ -1721,8 +1946,8 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           },
           realtimeInputConfig: {
             automaticActivityDetection: {
-              endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
-              silenceDurationMs: 1200,
+              endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
+              silenceDurationMs: 700,
             },
           },
           inputAudioTranscription: {},
@@ -1730,7 +1955,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           systemInstruction: {
             parts: [{ text: buildSystemInstruction() }],
           },
-          tools: buildToolDeclarations(),
+          ...(toolsList && toolsList.length > 0 ? { tools: toolsList } : {}),
         },
       }
       ws.send(JSON.stringify(setupPayload))
@@ -1742,15 +1967,17 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
       console.error('[GeminiLive] WebSocket error:', err)
     }
 
-    ws.onclose = (evt) => {
+    ws.onclose = async (evt) => {
+      if (ws && ws !== currentWs) return
       const closeInfo = `code=${evt?.code} reason="${evt?.reason || ''}"`
+      const isClientInactivityClose = isPaused.value || (evt?.code === 1008 && /inactivity/i.test(evt?.reason || ''))
       devLog('🔌 WebSocket closed ' + closeInfo)
-      if (setupCompleted && evt?.code && evt.code !== 1000 && evt.code !== 1005) {
-        console.warn('[GeminiLive] 🔌 Unexpected WebSocket close: ' + closeInfo)
+      if (setupCompleted && evt?.code && evt.code !== 1000 && evt.code !== 1005 && !isClientInactivityClose) {
+        console.warn(`[${formatLogTimestamp()}] [GeminiLive] 🔌 Unexpected WebSocket close: ` + closeInfo)
       }
       // If Gemini rejected the requested voice (or setup) before setupComplete, auto-retry once with safe fallback voice "Aoede"
       if (!setupCompleted && !retriedWithFallbackVoice && voiceToUse !== 'Aoede') {
-        console.warn(`[GeminiLive] Setup closed before ready with voice "${voiceToUse}" (${closeInfo}). Retrying with fallback voice "Aoede"...`)
+        console.warn(`[${formatLogTimestamp()}] [GeminiLive] Setup closed before ready with voice "${voiceToUse}" (${closeInfo}). Retrying with fallback voice "Aoede"...`)
         retriedWithFallbackVoice = true
         ws = null
         bannerState.value = 'initial'
@@ -1760,11 +1987,44 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
       if (!setupCompleted && evt?.reason) {
         errorMessage.value = `Voice setup error: ${evt.reason}`
       }
+
+      clearThinkingWatchdog()
+      clearIdleSilenceTimer()
+      stopMicCapture()
+      if (setupCompleted && activePlaybackSources.length > 0) {
+        await waitForAudioPlaybackComplete()
+      }
+      if (ws && ws !== currentWs) return
+      if (isPaused.value) {
+        devLog('💤 Idle WebSocket closed while paused — staying paused until user resumes')
+        ws = null
+        return
+      }
+
+      const flushedUser = (pendingQuizUserAnswer || currentUserTranscript.trim()).trim()
+      const flushedAi = currentAiTranscript.trim()
+      if (quizActive.value && !quizResult.value && flushedUser && flushedAi) {
+        pendingQuizUserAnswer = ''
+        currentUserTranscript = ''
+        currentAiTranscript = ''
+        devLog('🧑 USER (flushed):', flushedUser)
+        devLog('🤖 AI (flushed):', flushedAi)
+        transcriptEntries.push({ role: 'user', content: flushedUser })
+        transcriptEntries.push({ role: 'assistant', content: flushedAi })
+        evaluateQuizTurn(flushedUser, flushedAi)
+        if (quizAnsweredCount.value >= 5 && !quizResult.value) {
+          finalizeQuizFromLocalSteps('')
+          cleanupAndPersist()
+          return
+        }
+      }
+
       if (
         setupCompleted &&
         evt?.code &&
         evt.code !== 1000 &&
         evt.code !== 1005 &&
+        !isClientInactivityClose &&
         quizActive.value &&
         !quizResult.value &&
         quizAnsweredCount.value < 5 &&
@@ -1783,12 +2043,38 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           .map((e) => e.content.slice(0, 160))
           .join(' | ')
         const resumePrompt = isFr.value
-          ? `La connexion vocale vient d'être rétablie pendant le Quiz Savoir en 5 questions. Nous en sommes à la Question ${nextQ}/5.${priorQuestions ? ` Échanges précédents déjà posés (ne pas répéter) : ${priorQuestions}.` : ''} Sans salutation ni redémarrage depuis la Question 1, pose directement UNIQUEMENT la Question ${nextQ} et attends ma réponse en silence. N'appelle finish_quiz qu'après ma réponse à la Question 5.`
-          : `The voice connection just reconnected during the 5-question Knowledge Quiz. We are on Question ${nextQ}/5.${priorQuestions ? ` Previous turns already covered (do not repeat): ${priorQuestions}.` : ''} Do NOT greet or restart from Question 1 — ask ONLY Question ${nextQ} directly and wait silently for my answer. Call finish_quiz only after my 5th answer.`
+          ? `La connexion vocale vient d'être rétablie pendant le Quiz Savoir en 5 questions. Nous en sommes à la Question ${nextQ}/5.${priorQuestions ? ` Échanges précédents déjà posés (ne pas répéter) : ${priorQuestions}.` : ''} Sans salutation ni redémarrage depuis la Question 1, pose directement UNIQUEMENT la Question ${nextQ} et attends ma réponse en silence.`
+          : `The voice connection just reconnected during the 5-question Knowledge Quiz. We are on Question ${nextQ}/5.${priorQuestions ? ` Previous turns already covered (do not repeat): ${priorQuestions}.` : ''} Do NOT greet or restart from Question 1 — ask ONLY Question ${nextQ} directly and wait silently for my answer.`
         devLog(`🔄 Auto-reconnecting quiz at Question ${nextQ}/5...`)
-        clearThinkingWatchdog()
-        clearIdleSilenceTimer()
-        stopMicCapture()
+        stopScheduledAudio()
+        currentUserTranscript = ''
+        currentAiTranscript = ''
+        pendingQuizUserAnswer = ''
+        ws = null
+        bannerState.value = 'initial'
+        startSession(resumePrompt)
+        return
+      }
+      if (
+        setupCompleted &&
+        evt?.code &&
+        evt.code !== 1000 &&
+        evt.code !== 1005 &&
+        !isClientInactivityClose &&
+        !quizActive.value &&
+        !pendingEndConversation &&
+        normalReconnectAttempts < 2
+      ) {
+        normalReconnectAttempts += 1
+        let resumePrompt = null
+        if (flushedUser) {
+          resumePrompt = isFr.value
+            ? `L'utilisateur vient de te poser cette question : "${flushedUser}". Réponds directement et de façon concise en te basant sur la vidéo, SANS dire bonjour à nouveau.`
+            : `The user just asked: "${flushedUser}". Answer directly and concisely based on the video WITHOUT greeting again.`
+        } else if (lastInitialQuestion && transcriptEntries.length === 0) {
+          resumePrompt = lastInitialQuestion
+        }
+        devLog(`🔄 Auto-reconnecting voice session after code=${evt.code}${flushedUser ? ' (replaying user question)' : ''}...`)
         stopScheduledAudio()
         currentUserTranscript = ''
         currentAiTranscript = ''
@@ -1799,25 +2085,12 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         return
       }
       if (bannerState.value === 'conversation' || bannerState.value === 'connecting') {
-        if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 4) {
-          const evaluatedSteps = quizSteps.value.filter((s) => ['correct', 'partial', 'wrong'].includes(s.status))
-          const pts = evaluatedSteps.reduce((acc, s) => {
-            if (s.status === 'correct') return acc + 1
-            if (s.status === 'partial') return acc + 0.5
-            return acc
-          }, 0)
-          const fallbackScore = evaluatedSteps.length > 0 ? Math.round((pts / evaluatedSteps.length) * 100) : 0
-          const tier = getMasteryTier(fallbackScore, isFr.value)
-          saveQuizScore(props.projectUid, fallbackScore)
-          quizResult.value = {
-            score: fallbackScore,
-            tier,
-            feedback: isFr.value
-              ? 'La connexion vocale s\'est coupée à la fin du quiz — voici ton score calculé sur tes réponses.'
-              : 'Voice connection dropped at the end of the quiz — here is your score based on your answers.',
-            missedMoments: [],
-          }
-          quizActive.value = false
+        if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 1) {
+          finalizeQuizFromLocalSteps(
+            isFr.value
+              ? 'La connexion vocale s\'est interrompue — voici ton bilan sur les questions traitées.'
+              : 'Voice connection dropped — here is your summary for the completed questions.'
+          )
         }
         cleanupAndPersist()
       }
@@ -1875,7 +2148,15 @@ const cleanupAndPersist = async () => {
   quizAnsweredCount.value = 0
   activeQuestionText.value = ''
   pendingQuizUserAnswer = ''
+  quizFinalizing = false
+  quizJustActivatedThisTurn = false
   suppressPostToolAudioUntilTurnComplete = false
+  turnReceivedAudio = false
+  turnHadToolCall = false
+  silentTurnRetryCount = 0
+  explicitThinkingActive = false
+  thinkingBargeInFrames = 0
+  turnDisplayedVideoButtons = false
 
   // Flush any in-progress partial transcripts
   if (currentUserTranscript.trim()) {
@@ -1958,6 +2239,7 @@ const handleBannerClick = () => {
   if (bannerState.value === 'initial') {
     activeQuestionText.value = ''
     quizResult.value = null
+    normalReconnectAttempts = 0
     startSession(null)
   }
 }
@@ -1965,6 +2247,7 @@ const handleBannerClick = () => {
 const handleSuggestedQuestion = (q) => {
   quizResult.value = null
   quizActive.value = false
+  normalReconnectAttempts = 0
   timestampActions.value = []
   activeQuestionText.value = q
   const questionPrompt = props.hasEmbeddedYoutubePlayer
@@ -1979,10 +2262,10 @@ const handleSuggestedQuestion = (q) => {
 }
 
 const QUIZ_START_PROMPT_FR =
-  'Lance immédiatement le Quiz Savoir en 5 questions sur cette vidéo : accueille-moi chaleureusement en 1 courte phrase ("C\'est parti pour 5 questions sur la vidéo !") et pose UNIQUEMENT la Question 1 (ouverte et concise), puis attends ma réponse en silence sans jamais donner la réponse ni appeler d\'outil. À la toute fin, seulement après ma 5e réponse, appelle finish_quiz une seule fois avec les 5 résultats.'
+  'Lance immédiatement le Quiz Savoir en 5 questions sur cette vidéo : accueille-moi chaleureusement en 1 courte phrase ("C\'est parti pour 5 questions sur la vidéo !") et pose UNIQUEMENT la Question 1 (ouverte et concise), puis arrête de parler et attends ma réponse en silence sans jamais donner la réponse ni appeler d\'outil.'
 
 const QUIZ_START_PROMPT_EN =
-  'Start the 5-question Knowledge Quiz on this video right now: greet me warmly in 1 short sentence ("Let\'s test your knowledge in 5 questions!") and ask ONLY Question 1 (open-ended and concise), then wait silently for my answer without revealing it or calling any tool. Only after my 5th answer, call finish_quiz once with all 5 results.'
+  'Start the 5-question Knowledge Quiz on this video right now: greet me warmly in 1 short sentence ("Let\'s test your knowledge in 5 questions!") and ask ONLY Question 1 (open-ended and concise), then stop speaking and wait silently for my answer without revealing it or calling any tool.'
 
 const startQuizSession = () => {
   quizResult.value = null
@@ -1991,6 +2274,9 @@ const startQuizSession = () => {
   quizSteps.value = createEmptyQuizSteps()
   quizAnsweredCount.value = 0
   quizReconnectAttempts = 0
+  normalReconnectAttempts = 0
+  quizFinalizing = false
+  quizJustActivatedThisTurn = false
   timestampActions.value = []
   quizActive.value = true
   const prompt = isFr.value ? QUIZ_START_PROMPT_FR : QUIZ_START_PROMPT_EN
@@ -2037,6 +2323,9 @@ const pauseAgent = () => {
   clearIdleSilenceTimer()
   isPaused.value = true
   isMuted.value = true
+  explicitThinkingActive = false
+  thinkingBargeInFrames = 0
+  turnDisplayedVideoButtons = false
   pauseStartedAtMs = Date.now()
   stopScheduledAudio()
   speakerState.value = 'idle'
@@ -2044,6 +2333,21 @@ const pauseAgent = () => {
 
 const resumeAgent = ({ pauseExternalMedia = true } = {}) => {
   if (bannerState.value !== 'conversation') return
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    isPaused.value = false
+    isMuted.value = false
+    bannerState.value = 'initial'
+    if (quizActive.value && !quizResult.value && quizAnsweredCount.value < 5) {
+      const nextQ = Math.min(5, quizAnsweredCount.value + 1)
+      const resumePrompt = isFr.value
+        ? `Nous reprenons le Quiz Savoir à la Question ${nextQ}/5. Sans salutation ni redémarrage depuis la Question 1, pose directement UNIQUEMENT la Question ${nextQ} et attends ma réponse en silence.`
+        : `We are resuming the Knowledge Quiz at Question ${nextQ}/5. Do NOT greet or restart from Question 1 — ask ONLY Question ${nextQ} directly and wait silently for my answer.`
+      startSession(resumePrompt)
+    } else {
+      startSession(null)
+    }
+    return
+  }
   if (pauseStartedAtMs) {
     pausedTotalMs += Date.now() - pauseStartedAtMs
     pauseStartedAtMs = 0
@@ -2059,6 +2363,7 @@ const resumeAgent = ({ pauseExternalMedia = true } = {}) => {
 
 const togglePause = () => {
   if (bannerState.value === 'initial') {
+    normalReconnectAttempts = 0
     startSession(null)
     return
   }
@@ -2158,6 +2463,22 @@ defineExpose({
   transform: translateY(-1px);
 }
 
+.invitation-text-btn {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #2563eb, #2196F3);
+  border: 1.5px solid #1d4ed8;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(33, 150, 243, 0.24);
+}
+
+.invitation-text-btn:hover {
+  opacity: 0.96;
+  box-shadow: 0 5px 14px rgba(33, 150, 243, 0.34);
+}
+
+.btn-mic-icon,
 .btn-sparkle-icon {
   flex-shrink: 0;
   opacity: 0.8;

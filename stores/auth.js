@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import videoService from '../app/services/video.service.js'
 import { setAccessToken } from '../app/services/api.js'
+import { useQuizMastery } from '../app/composables/useQuizMastery.js'
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -132,6 +133,7 @@ export const useAuthStore = defineStore('auth', {
                 this.planName = 'Free'
                 this.profileReady = false
                 this.isVoiceSessionActive = false
+                useQuizMastery().clearAllMastery()
                 setAccessToken('')
             },
 

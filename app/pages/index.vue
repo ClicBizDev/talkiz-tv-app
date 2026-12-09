@@ -685,7 +685,8 @@ const waitForYoutubeTask = async (taskId) => {
       if (task.status === 'cancelled') {
         throw new Error('Cancelled')
       }
-      if (task.phase && task.status === 'running') {
+      const isEngineInternalPhase = /(embedding|vector|\brag\b|chunks?\s+indexed|vanity\s*url|suggested\s+questions|indexing\s+timestamped)/i.test(task.phase || '')
+      if (task.phase && task.status === 'running' && !isEngineInternalPhase) {
         processingPhase.value = task.phase
         processingSubDetail.value = task.detail || ''
       }
@@ -848,22 +849,18 @@ const handleAddVideo = async ({ silentIfExisting = false } = {}) => {
 
     if (cancelledByUser) return
 
-    const sourceLabel = ytFinalResult?.sourceName || ytUrl
+    autoStartAgent.value = true
+    await Promise.all([
+      videosStore.fetchVideos(clientUid),
+      videosStore.selectVideo(projUid),
+    ])
 
-    processingPhase.value = t('home.phases.finalizing')
-    processingSubDetail.value = t('home.phases.agentReady', { label: sourceLabel })
     stopTimers()
     processing.value = false
     processingSubDetail.value = ''
     activeTaskId = null
     activeProjUid = null
     youtubeUrl.value = ''
-
-    autoStartAgent.value = true
-    await Promise.all([
-      videosStore.fetchVideos(clientUid),
-      videosStore.selectVideo(projUid),
-    ])
   } catch (err) {
     if (isUnmounted || cancelledByUser || err?.message === 'Cancelled') return
     stopTimers()

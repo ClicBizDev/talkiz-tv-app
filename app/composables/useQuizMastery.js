@@ -1,24 +1,8 @@
 import { ref } from 'vue'
+import videoService from '../services/video.service.js'
 
-const STORAGE_KEY = 'talkiz_quiz_mastery_v1'
+const LEGACY_STORAGE_KEY = 'talkiz_quiz_mastery_v1'
 const masteryMap = ref({})
-let loaded = false
-
-function ensureLoaded() {
-  if (loaded || typeof window === 'undefined') return
-  loaded = true
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (parsed && typeof parsed === 'object') {
-        masteryMap.value = parsed
-      }
-    }
-  } catch {
-    masteryMap.value = {}
-  }
-}
 
 export function getMasteryTier(scorePercent, isFr = true) {
   const s = Math.max(0, Math.min(100, Math.round(Number(scorePercent) || 0)))
@@ -83,11 +67,35 @@ export function getMasteryTier(scorePercent, isFr = true) {
 }
 
 export function useQuizMastery() {
-  ensureLoaded()
+  const hydrateFromProjects = (projects = [], { replace = false } = {}) => {
+    const next = replace ? {} : { ...masteryMap.value }
+    for (const p of (Array.isArray(projects) ? projects : [])) {
+      if (!p?.proj_uid) continue
+      if (p.proj_quiz_last_score !== null && p.proj_quiz_last_score !== undefined) {
+        const lastScore = Math.max(0, Math.min(100, Math.round(Number(p.proj_quiz_last_score) || 0)))
+        const bestRaw = p.proj_quiz_best_score !== null && p.proj_quiz_best_score !== undefined
+          ? Number(p.proj_quiz_best_score)
+          : lastScore
+        next[p.proj_uid] = {
+          lastScore,
+          bestScore: Math.max(lastScore, Math.min(100, Math.round(bestRaw))),
+          attempts: Number(p.proj_quiz_attempts) || 1,
+          updatedAt: p.proj_quiz_updated_at || new Date().toISOString(),
+        }
+      }
+    }
+    masteryMap.value = next
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(LEGACY_STORAGE_KEY)
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
 
   const saveQuizScore = (projectUid, scorePercent) => {
     if (!projectUid) return null
-    ensureLoaded()
     const cleanScore = Math.max(0, Math.min(100, Math.round(Number(scorePercent) || 0)))
     const prev = masteryMap.value[projectUid]
     const bestScore = prev?.bestScore !== undefined ? Math.max(prev.bestScore, cleanScore) : cleanScore
@@ -101,19 +109,49 @@ export function useQuizMastery() {
       ...masteryMap.value,
       [projectUid]: entry,
     }
+
+    // Persist to Supabase so PC & mobile stay synchronized
+    videoService.saveQuizScore(projectUid, cleanScore)
+      .then((res) => {
+        if (res && res.lastScore !== undefined) {
+          masteryMap.value = {
+            ...masteryMap.value,
+            [projectUid]: {
+              lastScore: Number(res.lastScore),
+              bestScore: Number(res.bestScore ?? res.lastScore),
+              attempts: Number(res.attempts) || entry.attempts,
+              updatedAt: res.updatedAt || entry.updatedAt,
+            },
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('[QuizMastery] Failed to sync quiz score to server:', err?.message || err)
+      })
+
+    return entry
+  }
+
+  const removeProjectMastery = (projectUid) => {
+    if (!projectUid || !masteryMap.value[projectUid]) return
+    const next = { ...masteryMap.value }
+    delete next[projectUid]
+    masteryMap.value = next
+  }
+
+  const clearAllMastery = () => {
+    masteryMap.value = {}
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(masteryMap.value))
+        localStorage.removeItem(LEGACY_STORAGE_KEY)
       } catch {
-        // Ignore storage quota errors
+        // Ignore storage errors
       }
     }
-    return entry
   }
 
   const getProjectMastery = (projectUid, isFr = true) => {
     if (!projectUid) return null
-    ensureLoaded()
     const entry = masteryMap.value[projectUid]
     if (!entry || entry.lastScore === undefined) return null
     return {
@@ -125,7 +163,10 @@ export function useQuizMastery() {
 
   return {
     masteryMap,
+    hydrateFromProjects,
     saveQuizScore,
+    removeProjectMastery,
+    clearAllMastery,
     getProjectMastery,
     getMasteryTier,
   }

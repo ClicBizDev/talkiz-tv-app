@@ -135,6 +135,17 @@ async function removeVideo(clientUid, projectUid) {
 }
 
 /**
+ * Save Quiz Mastery score to Supabase (cross-device sync)
+ */
+async function saveQuizScore(projectUid, score) {
+    const { data } = await apiClient().post('/project/quiz-score', {
+        proj_uid: projectUid,
+        score,
+    })
+    return data?.results || data
+}
+
+/**
  * RGPD Right to Erasure: permanently delete account & all associated data
  */
 async function deleteAccount() {
@@ -155,5 +166,6 @@ export default {
     cancelYoutubeTask,
     notifyComplete,
     removeVideo,
+    saveQuizScore,
     deleteAccount,
 }

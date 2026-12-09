@@ -241,7 +241,7 @@
             :textCustom="project.proj_link_display_text_custom || '#000000'"
             :borderRadius="project.proj_link_border_radius || '14px'"
             :invitationText="project.proj_link_invitation_text || t('player.defaultInvitation')"
-            :voiceType="project.proj_oart_voice_type"
+            :voiceType="authStore.voicePreference || project.proj_oart_voice_type || 'Aoede'"
             :voiceSpeed="project.proj_oart_voice_speed"
             :temperature="project.proj_oart_temperature"
             :suggestedQuestions="[
@@ -329,6 +329,7 @@ import LiveBannerPlayer from '../avatar/LiveBannerPlayer.vue'
 import GeminiLiveBannerPlayer from '../avatar/GeminiLiveBannerPlayer.vue'
 import videoService from '../../services/video.service.js'
 import { useTvRemote } from '../../composables/useTvRemote.js'
+import { useAuthStore } from '../../../stores/auth'
 
 const props = defineProps({
   project: {
@@ -348,6 +349,7 @@ const props = defineProps({
 const emit = defineEmits(['conversation-ended', 'auto-started', 'close-video'])
 const { t } = useI18n()
 const supabase = useSupabaseClient()
+const authStore = useAuthStore()
 
 const {
   tvRoomCode,

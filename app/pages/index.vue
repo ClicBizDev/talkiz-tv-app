@@ -793,6 +793,12 @@ const handleAddVideo = async ({ silentIfExisting = false } = {}) => {
     }
   }
 
+  // Enforce Free-tier limit (max 5 videos; unlimited on paid plans)
+  if (!authStore.isPaidPlan && videosStore.videos.length >= (authStore.maxVideos || 5)) {
+    errorMsg.value = t('home.errors.videoLimitReached', { max: authStore.maxVideos || 5 })
+    return
+  }
+
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem(PENDING_URL_KEY)
   }
@@ -870,14 +876,17 @@ const handleAddVideo = async ({ silentIfExisting = false } = {}) => {
     activeProjUid = null
 
     const errCode = err?.response?.data?.code
+    const errMsg = err?.response?.data?.message || err?.message || ''
     if (createdProjUid && (errCode === 'EMBED_DISABLED' || err?.response?.status === 403)) {
       videoService.removeVideo(clientUid, createdProjUid).catch(() => {})
     }
 
     if (errCode === 'EMBED_DISABLED') {
       errorMsg.value = t('home.errors.embedDisabled')
+    } else if (err?.response?.status === 403 && /VIDEO_LIMIT_REACHED/i.test(errMsg)) {
+      errorMsg.value = t('home.errors.videoLimitReached', { max: authStore.maxVideos || 5 })
     } else {
-      errorMsg.value = err?.response?.data?.message || err?.message || t('home.errors.genericProcessing')
+      errorMsg.value = errMsg || t('home.errors.genericProcessing')
     }
   }
 }

@@ -2,6 +2,9 @@ import { defineStore } from 'pinia'
 import videoService from '../app/services/video.service.js'
 import { setAccessToken } from '../app/services/api.js'
 import { useQuizMastery } from '../app/composables/useQuizMastery.js'
+import { DEFAULT_GEMINI_VOICE, DEFAULT_QUIZ_QUESTIONS, MIN_QUIZ_QUESTIONS, MAX_QUIZ_QUESTIONS, FREE_MAX_VIDEOS } from '../app/constants/geminiVoices.js'
+
+const getLocalSettingsKey = (clientUid) => `talkiz_user_settings_${clientUid || 'anon'}`
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -12,7 +15,12 @@ export const useAuthStore = defineStore('auth', {
         provider: '',
         clientActive: true,
         creditBudget: null, // 1 crédit = 1 minute
-        planName: 'Free',
+        planName: 'Gratuit / Essai',
+        voicePreference: DEFAULT_GEMINI_VOICE,
+        quizQuestionCount: DEFAULT_QUIZ_QUESTIONS,
+        clientPlan: 0,
+        maxVideosLimit: FREE_MAX_VIDEOS,
+        savingSettings: false,
         isRefreshingCredits: false,
         profileReady: false,
         isVoiceSessionActive: false,
@@ -29,6 +37,12 @@ export const useAuthStore = defineStore('auth', {
         initials: (state) => {
             const source = state.fullName || state.clientEmail || 'U'
             return source.trim().charAt(0).toUpperCase()
+        },
+        isPaidPlan: (state) => Number(state.clientPlan) >= 1,
+        maxVideos: (state) => {
+            if (Number(state.clientPlan) >= 1) return null
+            const lim = Number(state.maxVideosLimit)
+            return Number.isFinite(lim) && lim > 0 ? lim : FREE_MAX_VIDEOS
         },
     },
 
@@ -87,6 +101,7 @@ export const useAuthStore = defineStore('auth', {
                 }
 
                 await this.refreshCredits(supabase)
+                await this.loadUserSettings()
                 return true
             },
 
@@ -96,7 +111,7 @@ export const useAuthStore = defineStore('auth', {
                 try {
                     const { data, error } = await supabase
                         .from('clients')
-                        .select('client_credit_budget, client_active, client_email')
+                        .select('client_credit_budget, client_active, client_email, client_plan, client_yt_videos_max')
                         .eq('client_uid', this.clientUid)
                         .single()
 
@@ -104,21 +119,78 @@ export const useAuthStore = defineStore('auth', {
                         this.creditBudget = data.client_credit_budget ?? 0
                         this.clientActive = data.client_active ?? true
                         if (data.client_email) this.clientEmail = data.client_email
-                        // Derive display plan label from budget tier until Stripe subscription column is added
-                        if (this.creditBudget >= 300) {
-                            this.planName = 'Pro'
-                        } else if (this.creditBudget >= 60) {
-                            this.planName = 'Standard'
-                        } else if (this.creditBudget > 0) {
-                            this.planName = 'Starter / Free'
-                        } else {
-                            this.planName = 'Out of credits'
-                        }
+                        this.clientPlan = Number(data.client_plan || 0)
+                        const rawMax = Number(data.client_yt_videos_max)
+                        this.maxVideosLimit = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : FREE_MAX_VIDEOS
+                        this.planName = this.clientPlan >= 1 ? 'Pro' : 'Gratuit / Essai'
                     }
                 } catch (err) {
                     console.error('[AuthStore] Failed to fetch credits:', err)
                 } finally {
                     if (!silent) this.isRefreshingCredits = false
+                }
+            },
+
+            async loadUserSettings() {
+                if (!this.clientUid) return
+                try {
+                    const res = await videoService.getUserSettings()
+                    if (res) {
+                        this.clientPlan = Number(res.plan || 0)
+                        this.maxVideosLimit = res.maxVideos ?? FREE_MAX_VIDEOS
+                        this.planName = this.clientPlan >= 1 ? 'Pro' : 'Gratuit / Essai'
+                        if (res.persisted === false && typeof localStorage !== 'undefined') {
+                            try {
+                                const raw = localStorage.getItem(getLocalSettingsKey(this.clientUid))
+                                const local = raw ? JSON.parse(raw) : null
+                                if (local?.voice) this.voicePreference = local.voice
+                                if (local?.quizQuestions) {
+                                    this.quizQuestionCount = Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, Math.round(Number(local.quizQuestions) || DEFAULT_QUIZ_QUESTIONS)))
+                                }
+                                return
+                            } catch {
+                                // Ignore malformed local fallback
+                            }
+                        }
+                        if (res.voice) this.voicePreference = res.voice
+                        if (res.quizQuestions !== undefined) {
+                            this.quizQuestionCount = Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, Math.round(Number(res.quizQuestions) || DEFAULT_QUIZ_QUESTIONS)))
+                        }
+                    }
+                } catch (err) {
+                    console.warn('[AuthStore] loadUserSettings warning:', err?.message || err)
+                }
+            },
+
+            async saveUserSettings({ voice, quizQuestions }) {
+                const nextVoice = voice !== undefined ? voice : this.voicePreference
+                const nextQuizCount = quizQuestions !== undefined
+                    ? Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, Math.round(Number(quizQuestions) || DEFAULT_QUIZ_QUESTIONS)))
+                    : this.quizQuestionCount
+
+                this.voicePreference = nextVoice
+                this.quizQuestionCount = nextQuizCount
+
+                if (!this.clientUid) return true
+
+                this.savingSettings = true
+                try {
+                    const res = await videoService.updateUserSettings({
+                        voice: nextVoice,
+                        quizQuestions: nextQuizCount,
+                    })
+                    if (res?.persisted === false && typeof localStorage !== 'undefined') {
+                        localStorage.setItem(
+                            getLocalSettingsKey(this.clientUid),
+                            JSON.stringify({ voice: nextVoice, quizQuestions: nextQuizCount })
+                        )
+                    }
+                    return true
+                } catch (err) {
+                    console.error('[AuthStore] Failed to save user settings:', err)
+                    throw err
+                } finally {
+                    this.savingSettings = false
                 }
             },
 
@@ -130,7 +202,12 @@ export const useAuthStore = defineStore('auth', {
                 this.provider = ''
                 this.clientActive = true
                 this.creditBudget = null
-                this.planName = 'Free'
+                this.planName = 'Gratuit / Essai'
+                this.voicePreference = DEFAULT_GEMINI_VOICE
+                this.quizQuestionCount = DEFAULT_QUIZ_QUESTIONS
+                this.clientPlan = 0
+                this.maxVideosLimit = FREE_MAX_VIDEOS
+                this.savingSettings = false
                 this.profileReady = false
                 this.isVoiceSessionActive = false
                 useQuizMastery().clearAllMastery()

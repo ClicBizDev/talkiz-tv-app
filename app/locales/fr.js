@@ -82,6 +82,8 @@ export default {
       connectionLost: 'Connexion perdue pendant l’analyse de la vidéo YouTube.',
       embedDisabled:
         'Le créateur de cette vidéo n’autorise pas son intégration sur des applications tierces. Talkiz Video respecte ce choix et ne peut pas analyser cette vidéo.',
+      videoLimitReached:
+        'Limite de {{max}} vidéos atteinte sur la version gratuite. Supprimez une vidéo ou passez à une offre payante pour un nombre illimité.',
       genericProcessing: 'Erreur lors du traitement de la vidéo YouTube.',
     },
     phases: {
@@ -280,6 +282,10 @@ export default {
     title: 'Mon Compte',
     defaultUser: 'Utilisateur Talkiz',
     signInWith: 'Connexion {{provider}}',
+    tabs: {
+      profile: 'Profil',
+      settings: 'Paramètres',
+    },
     remainingCredits: 'Temps de conversation disponible',
     creditRate: 'Minutes vocales restantes',
     currentPlan: 'Offre actuelle',
@@ -288,10 +294,30 @@ export default {
     signOut: 'Se déconnecter',
     plans: {
       free: 'Gratuit',
+      freeTrial: 'Gratuit / Essai',
       starter: 'Découverte / Gratuit',
       standard: 'Standard',
       pro: 'Pro',
       depleted: 'Crédits épuisés',
+    },
+    settings: {
+      voiceLabel: 'Voix de l’assistant',
+      voiceCountHint: '{{count}} voix disponibles',
+      voiceDefaultTag: 'par défaut',
+      quizLabel: 'Quiz : nombre de questions',
+      quizOption: '{{count}} questions',
+      quizOptionDefault: '{{count}} questions (par défaut)',
+      quizHint: 'Choisissez entre 3 et 10 questions par quiz oral',
+      maxVideosLabel: 'Nombre de vidéos max',
+      maxVideosFreeValue: '{{max}} vidéos',
+      maxVideosFreeBadge: 'Version gratuite',
+      maxVideosPaidValue: 'Illimité',
+      maxVideosPaidBadge: 'Version payante',
+      maxVideosFreeHint: '{{current}} / {{max}} vidéos utilisées — passez à une offre payante pour un accès illimité.',
+      maxVideosPaidHint: 'Ajoutez autant de vidéos YouTube que vous le souhaitez.',
+      upgradeCta: 'Passer en illimité',
+      saved: 'Paramètres enregistrés',
+      saveError: 'Impossible d’enregistrer les paramètres.',
     },
     dangerZone: {
       title: 'Zone de danger',

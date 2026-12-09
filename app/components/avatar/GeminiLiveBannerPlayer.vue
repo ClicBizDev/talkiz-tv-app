@@ -72,7 +72,7 @@
           >
             <span class="quiz-launch-left">
               <span class="quiz-target-icon" aria-hidden="true">🎯</span>
-              <span>{{ isFr ? 'Tester mon savoir (Quiz 5 questions)' : 'Test my knowledge (5-question quiz)' }}</span>
+              <span>{{ isFr ? `Tester mon savoir (Quiz ${configuredQuizTotal} questions)` : `Test my knowledge (${configuredQuizTotal}-question quiz)` }}</span>
             </span>
             <span v-if="savedMastery" class="quiz-saved-wrap">
               <span class="quiz-saved-caption">{{ isFr ? 'Dernier score' : 'Last score' }}</span>
@@ -140,7 +140,7 @@
     >
       <div class="quiz-live-header">
         <span class="quiz-live-title">
-          🎯 {{ quizResult ? (isFr ? 'Quiz savoir — Terminé' : 'Knowledge Quiz — Completed') : (isFr ? `Quiz savoir — Question ${currentQuizQuestionNum}/5` : `Knowledge Quiz — Question ${currentQuizQuestionNum}/5`) }}
+          🎯 {{ quizResult ? (isFr ? 'Quiz savoir — Terminé' : 'Knowledge Quiz — Completed') : (isFr ? `Quiz savoir — Question ${currentQuizQuestionNum}/${activeQuizTotal}` : `Knowledge Quiz — Question ${currentQuizQuestionNum}/${activeQuizTotal}`) }}
         </span>
         <button
           v-if="hasEmbeddedYoutubePlayer && !quizResult"
@@ -151,7 +151,10 @@
           🎬 {{ isFr ? 'Indice vidéo' : 'Video hint' }}
         </button>
       </div>
-      <div class="quiz-dots-row">
+      <div
+        class="quiz-dots-row"
+        :style="{ gridTemplateColumns: `repeat(${Math.min(5, Math.max(1, quizSteps.length))}, 1fr)` }"
+      >
         <div
           v-for="(step, i) in quizSteps"
           :key="i"
@@ -259,7 +262,7 @@
         class="quiz-inline-trigger-btn"
         @click.stop="startQuizSession()"
       >
-        🎯 {{ isFr ? 'Lancer un quiz en 5 questions' : 'Start 5-question quiz' }}
+        🎯 {{ isFr ? `Lancer un quiz en ${configuredQuizTotal} questions` : `Start ${configuredQuizTotal}-question quiz` }}
       </button>
     </div>
 
@@ -296,6 +299,7 @@ import AiMicAnimation from '../AiMicAnimation.vue'
 import { apiClient } from '../../services/api.js'
 import { useQuizMastery } from '../../composables/useQuizMastery.js'
 import { useAuthStore } from '../../../stores/auth'
+import { GEMINI_VOICE_IDS, DEFAULT_GEMINI_VOICE, DEFAULT_QUIZ_QUESTIONS, MIN_QUIZ_QUESTIONS, MAX_QUIZ_QUESTIONS } from '../../constants/geminiVoices.js'
 
 const props = defineProps({
   projectConfig: { type: Object, default: null },
@@ -373,8 +377,13 @@ const isFr = computed(() => {
 
 const savedMastery = computed(() => getProjectMastery(props.projectUid, isFr.value))
 
-const createEmptyQuizSteps = () =>
-  Array.from({ length: 5 }, () => ({ status: 'pending', topic: '', seconds: null }))
+const configuredQuizTotal = computed(() =>
+  Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, Math.round(Number(authStore.quizQuestionCount) || DEFAULT_QUIZ_QUESTIONS)))
+)
+const activeQuizTotal = ref(configuredQuizTotal.value)
+
+const createEmptyQuizSteps = (total = configuredQuizTotal.value) =>
+  Array.from({ length: total }, () => ({ status: 'pending', topic: '', seconds: null }))
 
 const quizActive = ref(false)
 const quizAnsweredCount = ref(0)
@@ -382,7 +391,16 @@ const quizSteps = ref(createEmptyQuizSteps())
 const quizResult = ref(null)
 
 const currentQuizQuestionNum = computed(() => {
-  return Math.min(5, quizAnsweredCount.value + 1)
+  return Math.min(activeQuizTotal.value, quizAnsweredCount.value + 1)
+})
+
+watch(configuredQuizTotal, (nextTotal) => {
+  if (!quizActive.value) {
+    activeQuizTotal.value = nextTotal
+    if (!quizResult.value) {
+      quizSteps.value = createEmptyQuizSteps(nextTotal)
+    }
+  }
 })
 
 const activeSuggestedQuestions = computed(() =>
@@ -440,14 +458,6 @@ const suggestedQuestionBtnStyle = computed(() => ({
 
 // ── Gemini Live WebSocket & Audio State ────────────────────────────────────
 // All 30 Google Gemini Live HD prebuilt voices + smart mapping from OpenAI voice names
-const GEMINI_VOICES = [
-  'Aoede', 'Charon', 'Fenrir', 'Kore', 'Puck', 'Leda', 'Orus', 'Zephyr',
-  'Achernar', 'Achird', 'Algenib', 'Algieba', 'Alnilam', 'Autonoe',
-  'Callirrhoe', 'Despina', 'Enceladus', 'Erinome', 'Gacrux', 'Iapetus',
-  'Laomedeia', 'Pulcherrima', 'Rasalgethi', 'Sadachbia', 'Sadaltager',
-  'Schedar', 'Sulafat', 'Umbriel', 'Vindemiatrix', 'Zubenelgenubi',
-]
-
 const OPENAI_TO_GEMINI_VOICE_MAP = {
   // Feminine / warm / bright
   shimmer: 'Aoede',
@@ -466,13 +476,13 @@ const OPENAI_TO_GEMINI_VOICE_MAP = {
 }
 
 const resolveGeminiVoice = (rawVoice) => {
-  if (!rawVoice || typeof rawVoice !== 'string') return 'Aoede'
+  if (!rawVoice || typeof rawVoice !== 'string') return DEFAULT_GEMINI_VOICE
   const trimmed = rawVoice.trim()
-  const exact = GEMINI_VOICES.find((v) => v.toLowerCase() === trimmed.toLowerCase())
+  const exact = GEMINI_VOICE_IDS.find((v) => v.toLowerCase() === trimmed.toLowerCase())
   if (exact) return exact
   const mapped = OPENAI_TO_GEMINI_VOICE_MAP[trimmed.toLowerCase()]
   if (mapped) return mapped
-  return 'Aoede'
+  return DEFAULT_GEMINI_VOICE
 }
 
 let ws = null
@@ -521,8 +531,65 @@ let thinkingBargeInFrames = 0
 let turnDisplayedVideoButtons = false
 let turnWasInterrupted = false
 let turnSawControlToken = false
+let speechFramesInTurn = 0
+let consecutiveUnansweredAudioEnds = 0
+let zombieReconnectAttempts = 0
 
 const IDLE_AUTO_PAUSE_MS = 20000 // Auto-pause after 20s of silence to stop billing/streaming
+
+const buildQuizResumePrompt = (nextQ, includePrior = false) => {
+  const totalQ = activeQuizTotal.value
+  const priorQuestions = includePrior
+    ? transcriptEntries
+        .filter((e) => e.role === 'assistant')
+        .slice(-4)
+        .map((e) => e.content.slice(0, 160))
+        .join(' | ')
+    : ''
+  if (isFr.value) {
+    return `Nous reprenons le Quiz Savoir en ${totalQ} questions à la Question ${nextQ}/${totalQ}.${priorQuestions ? ` Échanges précédents déjà posés (ne pas répéter) : ${priorQuestions}.` : ''} Sans salutation ni redémarrage depuis la Question 1, pose directement UNIQUEMENT la Question ${nextQ} et attends ma réponse en silence.`
+  }
+  return `We are resuming the ${totalQ}-question Knowledge Quiz at Question ${nextQ}/${totalQ}.${priorQuestions ? ` Previous turns already covered (do not repeat): ${priorQuestions}.` : ''} Do NOT greet or restart from Question 1 — ask ONLY Question ${nextQ} directly and wait silently for my answer.`
+}
+
+const recoverUnresponsiveSession = () => {
+  if (zombieReconnectAttempts >= 2 || bannerState.value !== 'conversation' || isPaused.value) {
+    return false
+  }
+  zombieReconnectAttempts += 1
+  speechFramesInTurn = 0
+  consecutiveUnansweredAudioEnds = 0
+  clearThinkingWatchdog()
+  clearIdleSilenceTimer()
+  devLog('🔄 Gemini unresponsive to mic audio (zombie VAD) — auto-reconnecting...')
+
+  const oldWs = ws
+  ws = null
+  try { oldWs?.close() } catch (_) {}
+  stopMicCapture()
+  stopScheduledAudio()
+  currentUserTranscript = ''
+  currentAiTranscript = ''
+  pendingQuizUserAnswer = ''
+  bannerState.value = 'initial'
+
+  if (quizActive.value && !quizResult.value && quizAnsweredCount.value < activeQuizTotal.value) {
+    if (quizSteps.value[quizAnsweredCount.value]?.status === 'answered') {
+      const resetSteps = [...quizSteps.value]
+      resetSteps[quizAnsweredCount.value] = { ...resetSteps[quizAnsweredCount.value], status: 'pending' }
+      quizSteps.value = resetSteps
+    }
+    const nextQ = Math.min(activeQuizTotal.value, quizAnsweredCount.value + 1)
+    startSession(buildQuizResumePrompt(nextQ, true))
+  } else {
+    startSession(
+      isFr.value
+        ? 'Excusez-moi, je ne vous ai pas entendu. Pouvez-vous répéter votre question ?'
+        : 'Sorry, I did not catch that. Could you repeat your question?'
+    )
+  }
+  return true
+}
 
 const clearSpeakingEndTimer = () => {
   if (speakingEndTimer) {
@@ -549,6 +616,9 @@ const armThinkingWatchdog = (timeoutMs = 6000) => {
         devLog('🔄 Thinking watchdog: Gemini transcribed user without replying — nudging via text turn:', pendingTxt)
         sendTextTurn(pendingTxt)
         return
+      }
+      if (!pendingTxt && consecutiveUnansweredAudioEnds >= 1 && !explicitThinkingActive && zombieReconnectAttempts < 2) {
+        if (recoverUnresponsiveSession()) return
       }
       explicitThinkingActive = false
       thinkingBargeInFrames = 0
@@ -887,12 +957,16 @@ const buildSystemInstruction = () => {
   const lang = props.projectConfig?.proj_admin_language || 'en'
   const inlineKb = !useRag.value ? (props.projectConfig?.proj_kb_content || '') : ''
 
-  const quizRules = `QUIZ / KNOWLEDGE MASTERY MODE (5-QUESTION ORAL CHALLENGE):
-- Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the 5-question quiz:
-  1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of 5 progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (Q1-Q2: core facts/ideas, Q3-Q4: cause-and-effect/mechanisms/reasoning, Q5: synthesis).
-  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. "Question 2 :", "Question 3 :", "Question 4 :", "Question 5 :") so you and the user always stay in sync. CRITICAL FOR QUESTION 5: When asking Question 5, STOP SPEAKING IMMEDIATELY after the "?" of Question 5 and wait silently for the user's spoken answer — NEVER say "Le quiz est terminé" or "The quiz is complete" in the same turn where you ask Question 5!
-  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO 4: Do NOT call any quiz/tracking tool after questions 1, 2, 3, or 4. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. NEVER say, pronounce, or mention any video timestamp, timecode, or clock notation (e.g. "(01:53)", "[03:06]", "deux points") out loud during the quiz — keep every feedback and explanation purely natural and spoken. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(timestamp, label) to show the passage.)
-  4. END OF QUIZ (ONLY IN A SEPARATE TURN AFTER THE USER HAS SPOKEN THEIR ANSWER TO QUESTION 5): NEVER conclude the quiz in the same turn you ask Question 5. ONLY AFTER the user has actually answered Question 5, in ONE single warm spoken reply: (a) first give brief spoken feedback/correction on their answer to Question 5 ("Bravo ! ..." / "Presque ! ..." / "En fait, ..." without mentioning any timestamp or timecode out loud), AND (b) conclude in 1 short encouraging sentence saying their exact score and key passages to review are now displayed on screen — NEVER say timestamps, timecodes, or numeric percentages/scores out loud and NEVER call any tool.`
+  const totalQ = quizActive.value ? activeQuizTotal.value : configuredQuizTotal.value
+  const prevLastQ = Math.max(1, totalQ - 1)
+  const exampleNextNums = Array.from({ length: Math.min(4, totalQ - 1) }, (_, idx) => `"Question ${idx + 2} :"`).join(', ')
+
+  const quizRules = `QUIZ / KNOWLEDGE MASTERY MODE (${totalQ}-QUESTION ORAL CHALLENGE):
+- Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the ${totalQ}-question quiz:
+  1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of ${totalQ} progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (early questions: core facts/ideas, middle questions: cause-and-effect/mechanisms/reasoning, Question ${totalQ}: synthesis).
+  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. ${exampleNextNums}${totalQ > 5 ? `, ..., "Question ${totalQ} :"` : ''}) so you and the user always stay in sync. CRITICAL FOR QUESTION ${totalQ}: When asking Question ${totalQ}, STOP SPEAKING IMMEDIATELY after the "?" of Question ${totalQ} and wait silently for the user's spoken answer — NEVER say "Le quiz est terminé", "Quiz terminé" or "The quiz is complete" in the same turn where you ask Question ${totalQ}!
+  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO ${prevLastQ}: Do NOT call any quiz/tracking tool after questions 1 to ${prevLastQ}. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. NEVER say, pronounce, or mention any video timestamp, timecode, or clock notation (e.g. "(01:53)", "[03:06]", "deux points") out loud during the quiz — keep every feedback and explanation purely natural and spoken. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(timestamp, label) to show the passage.)
+  4. END OF QUIZ (ONLY IN A SEPARATE TURN AFTER THE USER HAS SPOKEN THEIR ANSWER TO QUESTION ${totalQ}): NEVER conclude the quiz in the same turn you ask Question ${totalQ}. ONLY AFTER the user has actually answered Question ${totalQ}, in ONE single warm spoken reply: (a) first give brief spoken feedback/correction on their answer to Question ${totalQ} ("Bravo ! ..." / "Presque ! ..." / "En fait, ..." without mentioning any timestamp or timecode out loud), AND (b) conclude ONLY with the 2 words "Quiz terminé !" (in French) or "Quiz complete!" (in English) — NEVER add any extra closing sentence, NEVER say timestamps, timecodes, or numeric percentages/scores out loud, and NEVER call any tool.`
 
   const kbAppendix = useRag.value
     ? `\n- For any question about the video's content, facts, timestamps, or quotes, ALWAYS call search_video_knowledge first before answering.`
@@ -916,7 +990,7 @@ STRICT GROUNDING & WEB SEARCH RULES:
 - NEVER invent facts, quotes, or details not present in the video.
 - If the user asks something that is NOT mentioned in the video:
   1. Clearly state that this information is not in the video.
-  2. Politely ask if they would like you to search the web for the answer (in the user's language, e.g. "Souhaitez-vous que je fasse une recherche sur internet ?" or "Would you like me to search the web for this?").
+  2. Ask concisely if they want a web search (e.g. "Cette information n'est pas dans la vidéo. Je recherche sur le web ?" in French or "This isn't in the video. Search the web?" in English).
   3. NEVER use Google Search until the user explicitly agrees ("yes", "oui", "go ahead", etc.).
   4. Once the user explicitly agrees, use Google Search to answer and clearly mention that the answer comes from a web search.
 - Keep spoken replies concise, conversational, and direct (2 to 4 sentences unless the user asks for details).`
@@ -926,7 +1000,7 @@ STRICT GROUNDING & WEB SEARCH RULES:
 VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 - FULL-VIDEO SCAN RULE: Most YouTube videos begin with a short intro or table of contents (e.g. first 0:00–0:45) that merely previews or lists the topics. NEVER point to the intro/teaser timestamps when the user asks for the passages, steps, tricks, or sections! ALWAYS read through the ENTIRE transcript/knowledge base to the very end to find the ACTUAL timestamps where each topic is fully developed, demonstrated, or explained.
 - CLICKABLE BUTTONS RULE: Whenever you identify one or more relevant moments/sections in the video (e.g. the 3 tricks, the 3 topics, a specific explanation), ALWAYS call display_video_buttons(timestamps, labels) FIRST (before finishing your spoken sentence), copying each exact MM:SS timestamp verbatim from the transcript (e.g. timestamps="02:15, 05:40", NEVER converting to seconds) with a clear, natural title for each moment separated by " | " (in the user's language, e.g. labels="La pièce qui traverse le verre | Le foulard rouge", NEVER a timestamp like "Watch at 02:15"). NEVER repeat your closing sentence or question after calling display_video_buttons.
-- DIRECT PLAYBACK RULE: Whenever the user explicitly asks to watch, play, show, or jump to a specific moment in the video, call seek_youtube_video(timestamp, label) with the ACTUAL development MM:SS timestamp copied verbatim from the transcript (not the intro) and give a brief confirmation — the video will start automatically right after you finish speaking.`
+- DIRECT PLAYBACK RULE: Whenever the user explicitly asks to watch, play, show, or jump to a specific moment in the video, call seek_youtube_video(timestamp, label) with the ACTUAL development MM:SS timestamp copied verbatim from the transcript (not the intro) and give an ultra-short 2-word confirmation (e.g. "C'est parti." in French or "Playing it." in English) — the video will start automatically right after you finish speaking.`
   }
 
   prompt += `\n${quizRules}${kbAppendix}`
@@ -1186,6 +1260,7 @@ const handleCapturedPcmChunk = (input) => {
       if (thinkingBargeInFrames >= 2) {
         thinkingBargeInFrames = 0
         userSpokeSinceLastTurn = true
+        speechFramesInTurn = 2
         lastUserSpeechAtMs = Date.now()
         clearIdleSilenceTimer()
         clearThinkingWatchdog()
@@ -1199,6 +1274,7 @@ const handleCapturedPcmChunk = (input) => {
         thinkingBargeInFrames = 0
         explicitThinkingActive = false
         userSpokeSinceLastTurn = true
+        speechFramesInTurn = 2
         lastUserSpeechAtMs = Date.now()
         clearIdleSilenceTimer()
         clearThinkingWatchdog()
@@ -1218,6 +1294,7 @@ const handleCapturedPcmChunk = (input) => {
 
     if (speakingNow) {
       userSpokeSinceLastTurn = true
+      speechFramesInTurn += 1
       lastUserSpeechAtMs = Date.now()
       clearIdleSilenceTimer()
       clearThinkingWatchdog()
@@ -1227,6 +1304,18 @@ const handleCapturedPcmChunk = (input) => {
       activePlaybackSources.length === 0 &&
       Date.now() - lastUserSpeechAtMs >= 1400
     ) {
+      if (speechFramesInTurn < 3) {
+        userSpokeSinceLastTurn = false
+        speechFramesInTurn = 0
+        return
+      }
+      const spokenFrames = speechFramesInTurn
+      speechFramesInTurn = 0
+      consecutiveUnansweredAudioEnds += 1
+      if (consecutiveUnansweredAudioEnds >= 2) {
+        userSpokeSinceLastTurn = false
+        if (recoverUnresponsiveSession()) return
+      }
       // Show thinking animation while Gemini processes the user's utterance
       hasUserInteractedInSession.value = true
       speakerState.value = 'thinking'
@@ -1239,7 +1328,7 @@ const handleCapturedPcmChunk = (input) => {
           audioStreamEnd: true,
         },
       }))
-      devLog('💭 State -> thinking (user stopped speaking, sent audioStreamEnd)')
+      devLog(`💭 State -> thinking (user stopped speaking, frames=${spokenFrames}, sent audioStreamEnd)`)
       armThinkingWatchdog(currentUserTranscript.trim() ? 12000 : 6000)
       return
     }
@@ -1395,8 +1484,8 @@ const handleToolCall = async (toolCall) => {
           }
         } else if (
           quizActive.value &&
-          quizAnsweredCount.value < 5 &&
-          !(quizAnsweredCount.value === 4 && (currentUserTranscript.trim().length > 0 || pendingQuizUserAnswer.length > 0))
+          quizAnsweredCount.value < activeQuizTotal.value &&
+          !(quizAnsweredCount.value === activeQuizTotal.value - 1 && (currentUserTranscript.trim().length > 0 || pendingQuizUserAnswer.length > 0))
         ) {
           if (currentAiTranscript.trim().length > 20) {
             suppressPostToolAudioUntilTurnComplete = true
@@ -1404,16 +1493,17 @@ const handleToolCall = async (toolCall) => {
           result = {
             status: 'too_early',
             answeredCount: quizAnsweredCount.value,
-            note: `Too early! Only ${quizAnsweredCount.value} question(s) have been completed so far — the user has NOT answered Question 5 yet. Do NOT announce any score or finish the quiz yet; wait silently for the user's answer (or ask the next question if you have not asked it yet).`,
+            note: `Too early! Only ${quizAnsweredCount.value} question(s) have been completed so far — the user has NOT answered Question ${activeQuizTotal.value} yet. Do NOT announce any score or finish the quiz yet; wait silently for the user's answer (or ask the next question if you have not asked it yet).`,
           }
         } else {
+          const totalQ = activeQuizTotal.value
           const rawAnswers = Array.isArray(args.answers) ? args.answers : []
           if (rawAnswers.length > 0) {
-            const populated = createEmptyQuizSteps()
+            const populated = createEmptyQuizSteps(totalQ)
             rawAnswers.forEach((ans, idx) => {
               const qIdx = ans?.questionNumber !== undefined
-                ? Math.max(0, Math.min(4, (Math.round(Number(ans.questionNumber)) || idx + 1) - 1))
-                : Math.min(4, idx)
+                ? Math.max(0, Math.min(totalQ - 1, (Math.round(Number(ans.questionNumber)) || idx + 1) - 1))
+                : Math.min(totalQ - 1, idx)
               const status = ['correct', 'partial', 'wrong'].includes(ans?.result) ? ans.result : 'wrong'
               const sec = ans?.timestampSeconds !== undefined ? Math.max(0, Math.floor(Number(ans.timestampSeconds) || 0)) : null
               populated[qIdx] = {
@@ -1433,7 +1523,7 @@ const handleToolCall = async (toolCall) => {
               if (s.status === 'partial') return acc + 0.5
               return acc
             }, 0)
-            computedScore = Math.round((pts / 5) * 100)
+            computedScore = Math.round((pts / Math.max(1, totalQ)) * 100)
           }
           const missedMoments = quizSteps.value
             .filter((s) => (s.status === 'wrong' || s.status === 'partial') && s.seconds !== null && s.topic)
@@ -1475,7 +1565,7 @@ const handleToolCall = async (toolCall) => {
           }
         } else {
           scheduleCloseAfterSpeech()
-          result = { status: 'closing_after_farewell', note: 'Say a brief goodbye sentence; the session will close automatically once you finish speaking.' }
+          result = { status: 'closing_after_farewell', note: 'Say ONLY a 2-word goodbye (e.g. "À bientôt !" in French or "See you soon!" in English); the session will close automatically once you finish speaking.' }
         }
       }
     } catch (err) {
@@ -1539,7 +1629,7 @@ const isQuizClarificationTurn = (userText = '', aiText = '') => {
   if (/(pourriez-vous r[ée]p[ée]ter|je n['’]ai pas (bien )?entendu|je vous [ée]coute|je repose la question|je r[ée]p[èe]te la question|excusez-moi|could you repeat|didn'?t (quite )?catch|i'?m listening|let me repeat)/i.test(cleanAi)) {
     return true
   }
-  const hasEvalCue = /\b(bravo|exact|correct|presque|en partie|ce n['’]est pas|non\b|faux|incorrect|dommage|score|question\s+[2-5])\b/i.test(cleanAi)
+  const hasEvalCue = /\b(bravo|exact|correct|presque|en partie|ce n['’]est pas|non\b|faux|incorrect|dommage|score|question\s+(?:[2-9]|10))\b/i.test(cleanAi)
   if (cleanAi.length < 35 && !hasEvalCue) {
     return true
   }
@@ -1552,22 +1642,32 @@ const isQuizClarificationTurn = (userText = '', aiText = '') => {
 
 const detectNextQuestionNumberFromAi = (aiText = '') => {
   const txt = String(aiText || '')
-  const regex = /\b(?:question\s*([1-5])|(premi[èe]re|1[eè]re|1re|first)\s+question|(deuxi[èe]me|seconde|2[eè]me|2e|second)\s+question|(troisi[èe]me|3[eè]me|3e|third)\s+question|(quatri[èe]me|4[eè]me|4e|fourth)\s+question|(cinqui[èe]me|5[eè]me|5e|derni[èe]re|fifth|final|last)\s+question)\b/gi
+  const regex = /\b(?:question\s*(?:n[°o]\s*)?(10|[1-9])|(premi[èe]re|1[eè]re|1re|first)\s+question|(deuxi[èe]me|seconde|2[eè]me|2e|second)\s+question|(troisi[èe]me|3[eè]me|3e|third)\s+question|(quatri[èe]me|4[eè]me|4e|fourth)\s+question|(cinqui[èe]me|5[eè]me|5e|fifth)\s+question|(sixi[èe]me|6[eè]me|6e|sixth)\s+question|(septi[èe]me|7[eè]me|7e|seventh)\s+question|(huiti[èe]me|8[eè]me|8e|eighth)\s+question|(neuvi[èe]me|9[eè]me|9e|ninth)\s+question|(dixi[èe]me|10[eè]me|10e|tenth)\s+question|(derni[èe]re|final|last)\s+question)\b/gi
   let lastNum = null
   let m = null
   while ((m = regex.exec(txt)) !== null) {
-    if (m[1]) lastNum = parseInt(m[1], 10)
-    else if (m[2]) lastNum = 1
-    else if (m[3]) lastNum = 2
-    else if (m[4]) lastNum = 3
-    else if (m[5]) lastNum = 4
-    else if (m[6]) lastNum = 5
+    let parsed = null
+    if (m[1]) parsed = parseInt(m[1], 10)
+    else if (m[2]) parsed = 1
+    else if (m[3]) parsed = 2
+    else if (m[4]) parsed = 3
+    else if (m[5]) parsed = 4
+    else if (m[6]) parsed = 5
+    else if (m[7]) parsed = 6
+    else if (m[8]) parsed = 7
+    else if (m[9]) parsed = 8
+    else if (m[10]) parsed = 9
+    else if (m[11]) parsed = 10
+    else if (m[12]) parsed = activeQuizTotal.value
+    if (parsed !== null && parsed >= 1 && parsed <= activeQuizTotal.value) {
+      lastNum = parsed
+    }
   }
   return lastNum
 }
 
 const markCurrentQuizStepAnswered = () => {
-  if (!quizActive.value || quizAnsweredCount.value >= 5) return
+  if (!quizActive.value || quizAnsweredCount.value >= activeQuizTotal.value) return
   const userText = currentUserTranscript.trim()
   if (!userText || isQuizClarificationTurn(userText, '')) return
   const idx = quizAnsweredCount.value
@@ -1578,7 +1678,7 @@ const markCurrentQuizStepAnswered = () => {
   }
 }
 
-const QUIZ_NEXT_TURN_CUT_RE = /\b(?:question\s*[2-5]|deuxi[èe]me\s+question|troisi[èe]me\s+question|quatri[èe]me\s+question|cinqui[èe]me\s+question|derni[èe]re\s+question|passons\s+[àa]|continuons\s+avec|enfin\s*,?\s*question|le\s+quiz\s+est\s+termin[ée]|votre\s+score\s+exact|ton\s+score\s+exact|the\s+quiz\s+is\s+(?:complete|over|finished)|your\s+exact\s+score|next\s+question|final\s+question)\b/i
+const QUIZ_NEXT_TURN_CUT_RE = /\b(?:question\s*(?:n[°o]\s*)?(?:10|[2-9])|deuxi[èe]me\s+question|troisi[èe]me\s+question|quatri[èe]me\s+question|cinqui[èe]me\s+question|sixi[èe]me\s+question|septi[èe]me\s+question|huiti[èe]me\s+question|neuvi[èe]me\s+question|dixi[èe]me\s+question|derni[èe]re\s+question|passons\s+[àa]|continuons\s+avec|enfin\s*,?\s*question|(?:le\s+)?quiz\s+(?:est\s+)?termin[ée]|votre\s+score\s+exact|ton\s+score\s+exact|(?:the\s+)?quiz\s+(?:is\s+)?(?:complete|over|finished)|your\s+exact\s+score|next\s+question|final\s+question)\b/i
 
 const extractQuizFeedbackSection = (aiText = '') => {
   const raw = String(aiText || '').trim()
@@ -1624,7 +1724,8 @@ const extractQuizStepTopicFromAi = (aiText = '', stepIdx = 0, sec = null) => {
 }
 
 const evaluateQuizTurn = (evalUserText, aiText) => {
-  if (!quizActive.value || quizAnsweredCount.value >= 5) return false
+  const totalQ = activeQuizTotal.value
+  if (!quizActive.value || quizAnsweredCount.value >= totalQ) return false
   const cleanUser = String(evalUserText || '').trim()
   const cleanAi = String(aiText || '').trim()
   if (!cleanUser || !cleanAi) return false
@@ -1659,7 +1760,7 @@ const evaluateQuizTurn = (evalUserText, aiText) => {
 
   const nextQFromAi = detectNextQuestionNumberFromAi(cleanAi)
   if (nextQFromAi !== null) {
-    const targetCount = Math.max(0, Math.min(5, nextQFromAi - 1))
+    const targetCount = Math.max(0, Math.min(totalQ, nextQFromAi - 1))
     if (targetCount === idx) {
       if (updated[idx] && updated[idx].status === 'answered') {
         updated[idx] = { ...updated[idx], status: 'pending' }
@@ -1682,7 +1783,7 @@ const evaluateQuizTurn = (evalUserText, aiText) => {
     quizAnsweredCount.value = idx + 1
   }
 
-  return quizActive.value && !quizResult.value && quizAnsweredCount.value >= 5
+  return quizActive.value && !quizResult.value && quizAnsweredCount.value >= totalQ
 }
 
 const resolveMissingQuizTimestamps = async () => {
@@ -1738,7 +1839,8 @@ const finalizeQuizFromLocalSteps = (feedbackText = '') => {
     if (s.status === 'partial') return acc + 0.5
     return acc
   }, 0)
-  const computedScore = Math.round((pts / 5) * 100)
+  const totalQ = Math.max(1, activeQuizTotal.value || quizSteps.value.length)
+  const computedScore = Math.round((pts / totalQ) * 100)
   const missedMoments = quizSteps.value
     .filter((s) => (s.status === 'wrong' || s.status === 'partial') && s.seconds !== null)
     .map((s) => ({
@@ -1762,14 +1864,16 @@ const activateVoiceTriggeredQuizIfNeeded = (userText, aiText) => {
   const cleanAi = String(aiText || '').trim()
 
   const userAskedForQuiz = /\b((?:fais|fait|faire|lance|lancer|commence|commencer|d[ée]marre|d[ée]marrer|refais|refaire|start|begin|run|do|give\s+me|let['’]s\s+do)\b[^.?!]{0,25}\bquizz?|un\s+(?:petit\s+)?quizz?\b|teste[rz]?\s+(?:mon|mes)\s+(?:savoir|connaissances?)|test\s+my\s+knowledge)\b/i.test(cleanUser)
-  const aiStartedQuiz = /\b(c['’]est parti pour\s+(?:un\s+quizz?|le\s+quizz?|5\s+questions)|let['’]s\s+(?:start|begin|do)\s+(?:the|a)\s+quiz|let['’]s\s+test\s+your\s+knowledge|question\s*(?:n[°o]\s*)?1\s*[:?\-]|premi[èe]re\s+question\s*[:?\-]|first\s+question\s*[:?\-])\b/i.test(cleanAi)
+  const aiStartedQuiz = /\b(c['’]est parti pour\s+(?:un\s+quizz?|le\s+quizz?|(?:\d+)\s+questions)|let['’]s\s+(?:start|begin|do|go\s+for)\s+(?:the\s+quiz|a\s+quiz|\d+\s+questions)|let['’]s\s+test\s+your\s+knowledge|question\s*(?:n[°o]\s*)?1\s*[:?\-]|premi[èe]re\s+question\s*[:?\-]|first\s+question\s*[:?\-])\b/i.test(cleanAi)
 
   if (!aiStartedQuiz && !(userAskedForQuiz && cleanAi.length > 0)) return false
 
+  const totalQ = configuredQuizTotal.value
+  activeQuizTotal.value = totalQ
   quizResult.value = null
   activeQuestionText.value = ''
   pendingQuizUserAnswer = ''
-  quizSteps.value = createEmptyQuizSteps()
+  quizSteps.value = createEmptyQuizSteps(totalQ)
   quizAnsweredCount.value = 0
   quizReconnectAttempts = 0
   normalReconnectAttempts = 0
@@ -1777,7 +1881,7 @@ const activateVoiceTriggeredQuizIfNeeded = (userText, aiText) => {
   timestampActions.value = []
   quizActive.value = true
   quizJustActivatedThisTurn = true
-  devLog('🎯 Voice-triggered Quiz detected — activating 5-question tracker')
+  devLog(`🎯 Voice-triggered Quiz detected — activating ${totalQ}-question tracker`)
   return true
 }
 
@@ -1811,7 +1915,7 @@ const handleServerMessage = async (rawData) => {
       pendingInitialQuestion = null
       sendTextTurn(q)
     } else {
-      sendTextTurn('Greet the user very briefly in 1 short sentence (e.g. "Bonjour, quelle est votre question sur cette vidéo ?" or "Hi! What would you like to know about this video?") WITHOUT mentioning or repeating the title of the video.')
+      sendTextTurn('Greet the user in 3 words maximum (e.g. "Je vous écoute." in French or "I\'m listening." in English, matching the project language) WITHOUT mentioning or repeating the title of the video.')
     }
     return
   }
@@ -1846,6 +1950,8 @@ const handleServerMessage = async (rawData) => {
   }
 
   if (msg.toolCall) {
+    consecutiveUnansweredAudioEnds = 0
+    zombieReconnectAttempts = 0
     await handleToolCall(msg.toolCall)
     return
   }
@@ -1877,6 +1983,8 @@ const handleServerMessage = async (rawData) => {
   }
 
   if (sc.inputTranscription?.text) {
+    consecutiveUnansweredAudioEnds = 0
+    zombieReconnectAttempts = 0
     currentUserTranscript += sc.inputTranscription.text
     if (sc.inputTranscription.text.trim().length > 0) {
       hasUserInteractedInSession.value = true
@@ -1886,6 +1994,8 @@ const handleServerMessage = async (rawData) => {
     }
   }
   if (sc.outputTranscription?.text && !suppressPostToolAudioUntilTurnComplete) {
+    consecutiveUnansweredAudioEnds = 0
+    zombieReconnectAttempts = 0
     if (/<ctrl\d+>/i.test(sc.outputTranscription.text)) {
       turnSawControlToken = true
     }
@@ -1914,6 +2024,8 @@ const handleServerMessage = async (rawData) => {
   if (sc.modelTurn?.parts) {
     for (const part of sc.modelTurn.parts) {
       if (part.inlineData?.mimeType?.startsWith('audio/') && part.inlineData?.data) {
+        consecutiveUnansweredAudioEnds = 0
+        zombieReconnectAttempts = 0
         turnReceivedAudio = true
         turnWasInterrupted = false
         silentTurnRetryCount = 0
@@ -1967,7 +2079,7 @@ const handleServerMessage = async (rawData) => {
       devLog('🧑 USER:', lastUserText)
       transcriptEntries.push({ role: 'user', content: lastUserText })
       currentUserTranscript = ''
-      if (quizActive.value && !wasJustActivated && quizAnsweredCount.value < 5) {
+      if (quizActive.value && !wasJustActivated && quizAnsweredCount.value < activeQuizTotal.value) {
         pendingQuizUserAnswer = pendingQuizUserAnswer
           ? `${pendingQuizUserAnswer} ${lastUserText}`
           : lastUserText
@@ -1995,7 +2107,7 @@ const handleServerMessage = async (rawData) => {
     }
     if (wasJustActivated) {
       pendingQuizUserAnswer = ''
-    } else if (quizActive.value && quizAnsweredCount.value < 5 && pendingQuizUserAnswer && lastAiText) {
+    } else if (quizActive.value && quizAnsweredCount.value < activeQuizTotal.value && pendingQuizUserAnswer && lastAiText) {
       const evalUserText = pendingQuizUserAnswer
       pendingQuizUserAnswer = ''
       const quizCompletedNow = evaluateQuizTurn(evalUserText, lastAiText)
@@ -2008,6 +2120,7 @@ const handleServerMessage = async (rawData) => {
           ])
           if (quizActive.value && !quizResult.value) {
             finalizeQuizFromLocalSteps('')
+            pauseAgent()
           }
           quizFinalizing = false
         })()
@@ -2103,6 +2216,8 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   turnDisplayedVideoButtons = false
   turnWasInterrupted = false
   turnSawControlToken = false
+  speechFramesInTurn = 0
+  consecutiveUnansweredAudioEnds = 0
   isSearchingWeb.value = false
   hasUserInteractedInSession.value = Boolean(initialQuestion)
   pendingInitialQuestion = initialQuestion
@@ -2210,7 +2325,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         transcriptEntries.push({ role: 'user', content: flushedUser })
         transcriptEntries.push({ role: 'assistant', content: flushedAi })
         evaluateQuizTurn(flushedUser, flushedAi)
-        if (quizAnsweredCount.value >= 5 && !quizResult.value) {
+        if (quizAnsweredCount.value >= activeQuizTotal.value && !quizResult.value) {
           await resolveMissingQuizTimestamps()
           finalizeQuizFromLocalSteps('')
           cleanupAndPersist()
@@ -2226,7 +2341,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         !isClientInactivityClose &&
         quizActive.value &&
         !quizResult.value &&
-        quizAnsweredCount.value < 5 &&
+        quizAnsweredCount.value < activeQuizTotal.value &&
         quizReconnectAttempts < 2
       ) {
         quizReconnectAttempts += 1
@@ -2235,16 +2350,9 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           resetSteps[quizAnsweredCount.value] = { ...resetSteps[quizAnsweredCount.value], status: 'pending' }
           quizSteps.value = resetSteps
         }
-        const nextQ = Math.min(5, quizAnsweredCount.value + 1)
-        const priorQuestions = transcriptEntries
-          .filter((e) => e.role === 'assistant')
-          .slice(-4)
-          .map((e) => e.content.slice(0, 160))
-          .join(' | ')
-        const resumePrompt = isFr.value
-          ? `La connexion vocale vient d'être rétablie pendant le Quiz Savoir en 5 questions. Nous en sommes à la Question ${nextQ}/5.${priorQuestions ? ` Échanges précédents déjà posés (ne pas répéter) : ${priorQuestions}.` : ''} Sans salutation ni redémarrage depuis la Question 1, pose directement UNIQUEMENT la Question ${nextQ} et attends ma réponse en silence.`
-          : `The voice connection just reconnected during the 5-question Knowledge Quiz. We are on Question ${nextQ}/5.${priorQuestions ? ` Previous turns already covered (do not repeat): ${priorQuestions}.` : ''} Do NOT greet or restart from Question 1 — ask ONLY Question ${nextQ} directly and wait silently for my answer.`
-        devLog(`🔄 Auto-reconnecting quiz at Question ${nextQ}/5...`)
+        const nextQ = Math.min(activeQuizTotal.value, quizAnsweredCount.value + 1)
+        const resumePrompt = buildQuizResumePrompt(nextQ, true)
+        devLog(`🔄 Auto-reconnecting quiz at Question ${nextQ}/${activeQuizTotal.value}...`)
         stopScheduledAudio()
         currentUserTranscript = ''
         currentAiTranscript = ''
@@ -2360,6 +2468,9 @@ const cleanupAndPersist = async () => {
   turnDisplayedVideoButtons = false
   turnWasInterrupted = false
   turnSawControlToken = false
+  speechFramesInTurn = 0
+  consecutiveUnansweredAudioEnds = 0
+  zombieReconnectAttempts = 0
 
   // Flush any in-progress partial transcripts
   if (currentUserTranscript.trim()) {
@@ -2443,6 +2554,7 @@ const handleBannerClick = () => {
     activeQuestionText.value = ''
     quizResult.value = null
     normalReconnectAttempts = 0
+    zombieReconnectAttempts = 0
     startSession(null)
   } else if (bannerState.value === 'conversation' && isPaused.value) {
     resumeAgent({ pauseExternalMedia: true })
@@ -2453,6 +2565,7 @@ const handleSuggestedQuestion = (q) => {
   quizResult.value = null
   quizActive.value = false
   normalReconnectAttempts = 0
+  zombieReconnectAttempts = 0
   timestampActions.value = []
   activeQuestionText.value = q
   hasUserInteractedInSession.value = true
@@ -2470,26 +2583,30 @@ const handleSuggestedQuestion = (q) => {
   }
 }
 
-const QUIZ_START_PROMPT_FR =
-  'Lance immédiatement le Quiz Savoir en 5 questions sur cette vidéo : accueille-moi chaleureusement en 1 courte phrase ("C\'est parti pour 5 questions sur la vidéo !") et pose UNIQUEMENT la Question 1 (ouverte et concise), puis arrête de parler et attends ma réponse en silence sans jamais donner la réponse ni appeler d\'outil.'
-
-const QUIZ_START_PROMPT_EN =
-  'Start the 5-question Knowledge Quiz on this video right now: greet me warmly in 1 short sentence ("Let\'s test your knowledge in 5 questions!") and ask ONLY Question 1 (open-ended and concise), then stop speaking and wait silently for my answer without revealing it or calling any tool.'
+const buildQuizStartPrompt = (totalQ, fr) => {
+  if (fr) {
+    return `Lance immédiatement le Quiz Savoir en ${totalQ} questions sur cette vidéo : dis exactement "C'est parti pour ${totalQ} questions !" puis pose directement UNIQUEMENT la Question 1 (ouverte et concise), puis arrête de parler et attends ma réponse en silence sans jamais donner la réponse ni appeler d'outil.`
+  }
+  return `Start the ${totalQ}-question Knowledge Quiz on this video right now: say "Let's go for ${totalQ} questions!" then immediately ask ONLY Question 1 (open-ended and concise), then stop speaking and wait silently for my answer without revealing it or calling any tool.`
+}
 
 const startQuizSession = () => {
+  const totalQ = configuredQuizTotal.value
+  activeQuizTotal.value = totalQ
   quizResult.value = null
   activeQuestionText.value = ''
   hasUserInteractedInSession.value = true
   pendingQuizUserAnswer = ''
-  quizSteps.value = createEmptyQuizSteps()
+  quizSteps.value = createEmptyQuizSteps(totalQ)
   quizAnsweredCount.value = 0
   quizReconnectAttempts = 0
   normalReconnectAttempts = 0
+  zombieReconnectAttempts = 0
   quizFinalizing = false
   quizJustActivatedThisTurn = false
   timestampActions.value = []
   quizActive.value = true
-  const prompt = isFr.value ? QUIZ_START_PROMPT_FR : QUIZ_START_PROMPT_EN
+  const prompt = buildQuizStartPrompt(totalQ, isFr.value)
   if (bannerState.value === 'initial') {
     startSession(prompt)
   } else if (bannerState.value === 'connecting') {
@@ -2538,6 +2655,8 @@ const pauseAgent = () => {
   isMuted.value = true
   explicitThinkingActive = false
   thinkingBargeInFrames = 0
+  speechFramesInTurn = 0
+  consecutiveUnansweredAudioEnds = 0
   turnDisplayedVideoButtons = false
   pauseStartedAtMs = Date.now()
   stopScheduledAudio()
@@ -2550,12 +2669,9 @@ const resumeAgent = ({ pauseExternalMedia = true } = {}) => {
     isPaused.value = false
     isMuted.value = false
     bannerState.value = 'initial'
-    if (quizActive.value && !quizResult.value && quizAnsweredCount.value < 5) {
-      const nextQ = Math.min(5, quizAnsweredCount.value + 1)
-      const resumePrompt = isFr.value
-        ? `Nous reprenons le Quiz Savoir à la Question ${nextQ}/5. Sans salutation ni redémarrage depuis la Question 1, pose directement UNIQUEMENT la Question ${nextQ} et attends ma réponse en silence.`
-        : `We are resuming the Knowledge Quiz at Question ${nextQ}/5. Do NOT greet or restart from Question 1 — ask ONLY Question ${nextQ} directly and wait silently for my answer.`
-      startSession(resumePrompt)
+    if (quizActive.value && !quizResult.value && quizAnsweredCount.value < activeQuizTotal.value) {
+      const nextQ = Math.min(activeQuizTotal.value, quizAnsweredCount.value + 1)
+      startSession(buildQuizResumePrompt(nextQ, false))
     } else {
       startSession(null)
     }
@@ -2577,6 +2693,7 @@ const resumeAgent = ({ pauseExternalMedia = true } = {}) => {
 const togglePause = () => {
   if (bannerState.value === 'initial') {
     normalReconnectAttempts = 0
+    zombieReconnectAttempts = 0
     startSession(null)
     return
   }
@@ -2593,7 +2710,13 @@ const setExternalMediaPlaying = (playing) => {
 }
 
 const onExternalMediaStoppedByUser = () => {
-  if (bannerState.value === 'conversation' && isPaused.value) {
+  if (
+    bannerState.value === 'conversation' &&
+    isPaused.value &&
+    !quizResult.value &&
+    ws &&
+    ws.readyState === WebSocket.OPEN
+  ) {
     resumeAgent({ pauseExternalMedia: false })
     sendTextTurn('The user just paused the YouTube video. Ask very briefly in 2-3 words if they have any other questions (e.g. "D\'autres questions ?" in French or "Any other questions?" in English, matching the conversation language).')
   }
@@ -2902,10 +3025,9 @@ defineExpose({
 }
 
 .quiz-dots-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: 6px;
+  width: 100%;
 }
 
 .quiz-dot-item {

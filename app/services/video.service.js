@@ -146,6 +146,22 @@ async function saveQuizScore(projectUid, score) {
 }
 
 /**
+ * Fetch user preferences (voice, quiz questions count, plan limits)
+ */
+async function getUserSettings() {
+    const { data } = await apiClient().get('/user/settings')
+    return data?.results || null
+}
+
+/**
+ * Update user preferences (voice, quiz questions count)
+ */
+async function updateUserSettings({ voice, quizQuestions }) {
+    const { data } = await apiClient().put('/user/settings', { voice, quizQuestions })
+    return data?.results || null
+}
+
+/**
  * RGPD Right to Erasure: permanently delete account & all associated data
  */
 async function deleteAccount() {
@@ -167,5 +183,7 @@ export default {
     notifyComplete,
     removeVideo,
     saveQuizScore,
+    getUserSettings,
+    updateUserSettings,
     deleteAccount,
 }

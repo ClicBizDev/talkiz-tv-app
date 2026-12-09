@@ -82,6 +82,8 @@ export default {
       connectionLost: 'Connection lost while analyzing the YouTube video.',
       embedDisabled:
         'The creator of this video does not allow embedding on third-party applications. Talkiz Video respects this choice and cannot analyze this video.',
+      videoLimitReached:
+        'Free plan limit of {{max}} videos reached. Delete a video or upgrade to a paid plan for unlimited videos.',
       genericProcessing: 'Error while processing the YouTube video.',
     },
     phases: {
@@ -280,6 +282,10 @@ export default {
     title: 'My Account',
     defaultUser: 'Talkiz User',
     signInWith: '{{provider}} sign-in',
+    tabs: {
+      profile: 'Profile',
+      settings: 'Settings',
+    },
     remainingCredits: 'Available conversation time',
     creditRate: 'Remaining voice minutes',
     currentPlan: 'Current plan',
@@ -288,10 +294,30 @@ export default {
     signOut: 'Sign out',
     plans: {
       free: 'Free',
+      freeTrial: 'Free / Trial',
       starter: 'Starter / Free',
       standard: 'Standard',
       pro: 'Pro',
       depleted: 'Out of credits',
+    },
+    settings: {
+      voiceLabel: 'Assistant voice',
+      voiceCountHint: '{{count}} voices available',
+      voiceDefaultTag: 'default',
+      quizLabel: 'Quiz: number of questions',
+      quizOption: '{{count}} questions',
+      quizOptionDefault: '{{count}} questions (default)',
+      quizHint: 'Choose between 3 and 10 questions per oral quiz',
+      maxVideosLabel: 'Max videos',
+      maxVideosFreeValue: '{{max}} videos',
+      maxVideosFreeBadge: 'Free version',
+      maxVideosPaidValue: 'Unlimited',
+      maxVideosPaidBadge: 'Paid version',
+      maxVideosFreeHint: '{{current}} / {{max}} videos used — upgrade to a paid plan for unlimited access.',
+      maxVideosPaidHint: 'Add as many YouTube videos as you want.',
+      upgradeCta: 'Go unlimited',
+      saved: 'Settings saved',
+      saveError: 'Unable to save settings.',
     },
     dangerZone: {
       title: 'Danger zone',

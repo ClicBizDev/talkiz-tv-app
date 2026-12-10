@@ -2,7 +2,9 @@
   <div class="gemini-agent-stack" :style="stackStyle">
     <!-- Cadre 1 : Micro, questions suggérées, quiz et boutons de passages -->
     <div
+      ref="bannerCardEl"
       class="gemini-live-banner-player"
+      :class="{ 'gemini-live-banner-player--quiz-result': Boolean(quizResult) }"
       :style="bannerStyle"
       @click="handleBannerClick"
     >
@@ -327,6 +329,17 @@
             type="button"
             class="conversation-action-btn"
             :disabled="!hasShareableConversation"
+            :title="isFr ? 'Envoyer via Gmail' : 'Send via Gmail'"
+            @click.stop="shareViaGmailWeb"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="conversation-action-btn"
+            :disabled="!hasShareableConversation"
             :title="isFr ? 'Partager la conversation' : 'Share conversation'"
             @click.stop="shareConversation"
           >
@@ -352,6 +365,9 @@
         class="conversation-share-menu"
         @click.stop
       >
+        <button type="button" class="conversation-share-item" @click.stop="shareViaGmailWeb">
+          <span>✉️ Gmail</span>
+        </button>
         <button type="button" class="conversation-share-item" @click.stop="shareViaWhatsApp">
           <span>💬 WhatsApp</span>
         </button>
@@ -499,12 +515,19 @@ const showLauncherMenu = computed(() => {
 const authStore = useAuthStore()
 const { saveQuizScore, getProjectMastery, getMasteryTier } = useQuizMastery()
 
+const userBrowserLang = computed(() => {
+  if (typeof navigator !== 'undefined' && navigator.language) {
+    return navigator.language
+  }
+  return props.projectConfig?.proj_admin_language || 'en'
+})
+
 const isFr = computed(() => {
-  const projLang = props.projectConfig?.proj_admin_language || ''
-  if (projLang) return projLang.toLowerCase().startsWith('fr')
   if (typeof navigator !== 'undefined' && navigator.language) {
     return navigator.language.toLowerCase().startsWith('fr')
   }
+  const projLang = props.projectConfig?.proj_admin_language || ''
+  if (projLang) return projLang.toLowerCase().startsWith('fr')
   return true
 })
 
@@ -524,6 +547,7 @@ const userDisplayName = computed(() => {
 const conversationMessages = ref([])
 const liveUserTranscript = ref('')
 const liveAiTranscript = ref('')
+const bannerCardEl = ref(null)
 const conversationListEl = ref(null)
 const copyFeedback = ref(false)
 const showShareMenu = ref(false)
@@ -643,7 +667,11 @@ const escapeHtml = (str) =>
 const buildConversationShareText = ({ boldStyle = 'markdown' } = {}) => {
   const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || '').trim()
   const videoUrl = (props.projectConfig?.proj_youtube_url || '').trim()
-  const fmtBold = (name) => (boldStyle === 'whatsapp' ? `*${name}*` : `**${name}**`)
+  const fmtBold = (name) => {
+    if (boldStyle === 'plain') return name
+    if (boldStyle === 'whatsapp') return `*${name}*`
+    return `**${name}**`
+  }
   const lines = []
   if (title) lines.push(`🎬 ${title}`)
   if (videoUrl) lines.push(videoUrl)
@@ -788,6 +816,17 @@ const shareConversation = async () => {
     }
   }
   showShareMenu.value = !showShareMenu.value
+}
+
+const shareViaGmailWeb = () => {
+  if (typeof window === 'undefined' || !hasShareableConversation.value) return
+  const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || 'Talkiz.tv').trim()
+  const subject = `Talkiz.tv — ${title}`
+  const rawBody = buildConversationShareText({ boldStyle: 'plain' })
+  const safeBody = rawBody.length > 6500 ? `${rawBody.slice(0, 6500)}\n…` : rawBody
+  const url = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`
+  window.open(url, '_blank', 'noopener,noreferrer')
+  showShareMenu.value = false
 }
 
 const shareViaWhatsApp = () => {
@@ -939,6 +978,8 @@ let retriedWithFallbackVoice = false
 let quizReconnectAttempts = 0
 let normalReconnectAttempts = 0
 let lastInitialQuestion = null
+let lastTruncatedQuizRetryStep = -1
+let lastQuizQuestionText = ''
 let quizFinalizing = false
 let quizJustActivatedThisTurn = false
 let pendingSeekSeconds = null
@@ -1445,19 +1486,19 @@ const useRag = computed(() => {
 
 const buildSystemInstruction = () => {
   const title = props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || 'YouTube Video'
-  const lang = props.projectConfig?.proj_admin_language || 'en'
+  const lang = userBrowserLang.value
   const inlineKb = !useRag.value ? (props.projectConfig?.proj_kb_content || '') : ''
 
   const totalQ = quizActive.value ? activeQuizTotal.value : configuredQuizTotal.value
   const prevLastQ = Math.max(1, totalQ - 1)
-  const exampleNextNums = Array.from({ length: Math.min(4, totalQ - 1) }, (_, idx) => `"Question ${idx + 2} :"`).join(', ')
+  const exampleNextNums = Array.from({ length: Math.min(4, totalQ - 1) }, (_, idx) => `"Question ${idx + 2}:"`).join(', ')
 
   const quizRules = `QUIZ / KNOWLEDGE MASTERY MODE (${totalQ}-QUESTION ORAL CHALLENGE):
 - Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the ${totalQ}-question quiz:
   1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of ${totalQ} progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (early questions: core facts/ideas, middle questions: cause-and-effect/mechanisms/reasoning, Question ${totalQ}: synthesis).
-  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING immediately after the "?" and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. ${exampleNextNums}${totalQ > 5 ? `, ..., "Question ${totalQ} :"` : ''}) so you and the user always stay in sync.
-  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO ${prevLastQ}: Do NOT call any quiz/tracking tool after questions 1 to ${prevLastQ}. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. NEVER say, pronounce, or mention any video timestamp, timecode, or clock notation (e.g. "(01:53)", "[03:06]", "deux points") out loud during the quiz — keep every feedback and explanation purely natural and spoken. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(timestamp, label) to show the passage.)
-  4. FINAL QUESTION (${totalQ}/${totalQ}): When asking Question ${totalQ}, end your turn immediately at the "?" and wait silently for the user's spoken answer. ONLY AFTER the user has answered Question ${totalQ}, give ONE brief warm feedback sentence on their answer (starting with "Bravo !" / "Presque !" / "Non, en fait...", with NO timestamps and NO numeric score), then STOP SPEAKING immediately — NEVER ask a Question ${totalQ + 1}, NEVER announce a score, and NEVER call any tool. The app displays the final recap card automatically right after your feedback.`
+  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING immediately after the "?" and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question unprompted, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify the question (in any wording or language), briefly re-state the FULL current question with the SAME question number and wait for their answer — NEVER count a clarification request as an answer and NEVER skip to the next question. ALWAYS prefix each question explicitly with its localized label + Arabic numeral + colon (e.g. ${exampleNextNums}${totalQ > 5 ? `, ..., "Question ${totalQ}:"` : ''} translated into the user's language) so you and the user always stay in sync.
+  3. ZERO TOOL CALLS DURING QUESTIONS 1 TO ${prevLastQ}: Do NOT call any quiz/tracking tool after questions 1 to ${prevLastQ}. Always start your brief spoken feedback to each answer with a clear natural cue in the user's language (positive when accurate, partial when incomplete, gentle correction when incorrect), then ask the next question. NEVER say, pronounce, or mention any video timestamp, timecode, or clock notation out loud during the quiz — keep every feedback and explanation purely natural and spoken. (Exception: ONLY if the user explicitly asks for a hint, do NOT reveal the answer and call seek_youtube_video(timestamp, label) to show the passage.)
+  4. FINAL QUESTION (${totalQ}/${totalQ}): When asking Question ${totalQ}, NEVER indicate that the quiz is finished before the user answers — end your turn strictly at the "?" and wait silently for the user's spoken answer. ONLY AFTER the user has answered Question ${totalQ}, give ONE brief warm feedback sentence on their answer (with NO timestamps and NO numeric percentage score), then say ONE short closing sentence in the user's language indicating the quiz is finished and the summary is displayed, and STOP SPEAKING immediately — NEVER ask a Question ${totalQ + 1}, NEVER announce a numeric percentage, and NEVER call any tool.`
 
   const kbAppendix = useRag.value
     ? `\n- For any question about the video's content, facts, timestamps, or quotes, ALWAYS call search_video_knowledge first before answering.`
@@ -2153,50 +2194,116 @@ const inferQuizStepStatus = (userText = '', aiText = '') => {
   return 'correct'
 }
 
-const isQuizClarificationTurn = (userText = '', aiText = '') => {
-  if (/\b(tu disais quoi|r[ée]p[èe]te|r[ée]p[ée]ter|comment\s*\?|pardon|quoi\s*\?|quel(le)?\s+(pays|question|vid[ée]o|sujet)|tu n['’]as pas fini|repeat|what did you say|say that again|come again)(?!\w)/i.test(userText)) {
-    return true
+const extractQuestionSentence = (aiText = '') => {
+  const txt = String(aiText || '').trim()
+  if (!txt) return ''
+  const match = txt.match(/[^.!?。！？\n]*[?？]\s*$/)
+  if (match) return match[0].trim()
+  const qIdx = Math.max(txt.lastIndexOf('?'), txt.lastIndexOf('？'))
+  if (qIdx === -1) return ''
+  const before = txt.slice(0, qIdx + 1)
+  const boundary = Math.max(
+    before.lastIndexOf('.', before.length - 2),
+    before.lastIndexOf('!', before.length - 2),
+    before.lastIndexOf('。', before.length - 2),
+    before.lastIndexOf('\n', before.length - 2)
+  )
+  return before.slice(boundary + 1).trim()
+}
+
+const computeTrigramSimilarity = (a = '', b = '') => {
+  const norm = (s) => String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+  const s1 = norm(a)
+  const s2 = norm(b)
+  if (s1.length < 10 || s2.length < 10) return 0
+  const toGrams = (s) => {
+    const set = new Set()
+    for (let i = 0; i <= s.length - 3; i++) set.add(s.slice(i, i + 3))
+    return set
   }
-  const cleanAi = String(aiText || '').trim()
-  if (!cleanAi) return false
-  if (/(pourriez-vous r[ée]p[ée]ter|je n['’]ai pas (bien )?entendu|je vous [ée]coute|je repose la question|je r[ée]p[èe]te la question|excusez-moi|could you repeat|didn'?t (quite )?catch|i'?m listening|let me repeat)/i.test(cleanAi)) {
-    return true
+  const g1 = toGrams(s1)
+  const g2 = toGrams(s2)
+  let intersection = 0
+  for (const g of g1) {
+    if (g2.has(g)) intersection += 1
   }
-  const hasEvalCue = /\b(bravo|exact|correct|presque|en partie|ce n['’]est pas|non\b|faux|incorrect|dommage|score|question\s+(?:[2-9]|10))\b/i.test(cleanAi)
-  if (cleanAi.length < 35 && !hasEvalCue) {
-    return true
-  }
-  const userWords = String(userText || '').trim().split(/\s+/).filter(Boolean)
-  if (userWords.length <= 2 && !hasEvalCue) {
-    return true
-  }
-  return false
+  const denom = Math.min(g1.size, g2.size)
+  return denom > 0 ? intersection / denom : 0
 }
 
 const detectNextQuestionNumberFromAi = (aiText = '') => {
   const txt = String(aiText || '')
-  const regex = /\b(?:question\s*(?:n[°o]\s*)?(10|[1-9])|(premi[èe]re|1[eè]re|1re|first)\s+question|(deuxi[èe]me|seconde|2[eè]me|2e|second)\s+question|(troisi[èe]me|3[eè]me|3e|third)\s+question|(quatri[èe]me|4[eè]me|4e|fourth)\s+question|(cinqui[èe]me|5[eè]me|5e|fifth)\s+question|(sixi[èe]me|6[eè]me|6e|sixth)\s+question|(septi[èe]me|7[eè]me|7e|seventh)\s+question|(huiti[èe]me|8[eè]me|8e|eighth)\s+question|(neuvi[èe]me|9[eè]me|9e|ninth)\s+question|(dixi[èe]me|10[eè]me|10e|tenth)\s+question|(derni[èe]re|final|last)\s+question)\b/gi
+  const totalQ = activeQuizTotal.value
   let lastNum = null
+  // 1. Universal script-agnostic header: "<word> <1..10> [:：\-–—.)/]" or "<1..10>/<total> [:：\-–—.)]"
+  const universalRe = /(?:^|[\s.!?\n。！？¿¡])(?:[\p{L}]{2,18}\s*(?:n[°o.]?\s*)?(10|[1-9])(?:\s*\/\s*(?:10|[1-9]))?\s*[:：\-–—.)]|(10|[1-9])\s*\/\s*(?:10|[1-9])\s*[:：\-–—.)])/gu
   let m = null
-  while ((m = regex.exec(txt)) !== null) {
-    let parsed = null
-    if (m[1]) parsed = parseInt(m[1], 10)
-    else if (m[2]) parsed = 1
-    else if (m[3]) parsed = 2
-    else if (m[4]) parsed = 3
-    else if (m[5]) parsed = 4
-    else if (m[6]) parsed = 5
-    else if (m[7]) parsed = 6
-    else if (m[8]) parsed = 7
-    else if (m[9]) parsed = 8
-    else if (m[10]) parsed = 9
-    else if (m[11]) parsed = 10
-    else if (m[12]) parsed = activeQuizTotal.value
-    if (parsed !== null && parsed >= 1 && parsed <= activeQuizTotal.value) {
+  while ((m = universalRe.exec(txt)) !== null) {
+    const parsed = parseInt(m[1] || m[2], 10)
+    if (parsed >= 1 && parsed <= totalQ) {
+      lastNum = parsed
+    }
+  }
+  if (lastNum !== null) return lastNum
+  // 2. Fallback when colon is omitted at sentence start: e.g. "Question 6 Quelle..." / "Pregunta 6 ¿..."
+  const sentenceHeadNumRe = /(?:^|[.!?。！？]\s*)\p{Lu}[\p{L}]{1,17}\s+(10|[1-9])(?=\s)/gu
+  while ((m = sentenceHeadNumRe.exec(txt)) !== null) {
+    const parsed = parseInt(m[1], 10)
+    if (parsed >= 1 && parsed <= totalQ) {
       lastNum = parsed
     }
   }
   return lastNum
+}
+
+const isQuizClarificationTurn = (userText = '', aiText = '') => {
+  const cleanUser = String(userText || '').trim()
+  const cleanAi = String(aiText || '').trim()
+  const currentQ = quizAnsweredCount.value + 1
+  const totalQ = activeQuizTotal.value
+  const userHasQuestionMark = /[?？]\s*$/.test(cleanUser)
+
+  // Pre-AI check (before the assistant replies)
+  if (!cleanAi) {
+    return userHasQuestionMark && cleanUser.length < 50
+  }
+
+  const nextQFromAi = detectNextQuestionNumberFromAi(cleanAi)
+  // 1. AI explicitly moved on to a subsequent question -> answer evaluation, NOT a clarification
+  if (nextQFromAi !== null && nextQFromAi > currentQ) {
+    return false
+  }
+
+  // 2. AI re-stated the exact same current question number -> clarification/repeat
+  if (nextQFromAi !== null && nextQFromAi === currentQ) {
+    return true
+  }
+
+  const aiHasQuestionMark = /[?？]/.test(cleanAi)
+  // 3. AI repeated essentially the same question as lastQuizQuestionText (language-agnostic trigram overlap)
+  if (aiHasQuestionMark && lastQuizQuestionText) {
+    const currentQuestionPart = extractQuestionSentence(cleanAi) || cleanAi
+    if (computeTrigramSimilarity(lastQuizQuestionText, currentQuestionPart) >= 0.45) {
+      return true
+    }
+  }
+
+  // 4. Short user question followed by an AI question without advancing
+  if (userHasQuestionMark && aiHasQuestionMark && cleanUser.length < 65) {
+    return true
+  }
+
+  // 5. Very short non-final AI reply with no question mark (e.g. "I'm listening.", "Bitte?", "Excusez-moi.")
+  if (currentQ < totalQ && cleanAi.length < 35 && !aiHasQuestionMark) {
+    return true
+  }
+
+  return false
 }
 
 const markCurrentQuizStepAnswered = () => {
@@ -2389,6 +2496,23 @@ const finalizeQuizFromLocalSteps = (feedbackText = '') => {
     missedMoments,
   }
   quizActive.value = false
+
+  const conclusionMsg = isFr.value
+    ? `🎯 Quiz terminé ! Score : ${computedScore} % (${tier.label}). ${tier.action}`
+    : `🎯 Quiz complete! Score: ${computedScore}% (${tier.label}). ${tier.action}`
+  const conclusionMoments = missedMoments.map((m) => ({
+    seconds: m.seconds,
+    clock: formatClock(m.seconds),
+    label: m.label,
+    url: buildYoutubeTimestampUrl(m.seconds),
+  }))
+  appendConversationMessage('assistant', conclusionMsg, { persist: false, moments: conclusionMoments })
+
+  nextTick(() => {
+    if (bannerCardEl.value) {
+      bannerCardEl.value.scrollTop = bannerCardEl.value.scrollHeight
+    }
+  })
 }
 
 const isPureClosingOrNonQuestionUtterance = (text = '') => {
@@ -2754,6 +2878,41 @@ const handleServerMessage = async (rawData) => {
           }
           quizFinalizing = false
         })()
+      } else if (
+        !quizCompletedNow &&
+        quizActive.value &&
+        !quizResult.value &&
+        !quizFinalizing &&
+        quizAnsweredCount.value < activeQuizTotal.value &&
+        !isQuizClarificationTurn(evalUserText, lastAiText)
+      ) {
+        const cleanQuizTurnText = sanitizeAiDisplayText(lastAiText)
+        const danglingQuestionEnd = /\b[\p{L}]{2,18}\s*(?:n[°o.]?\s*)?(?:10|[1-9])?\s*[:：\-–—]?\s*$/iu.test(cleanQuizTurnText) && !/[?？]\s*$/.test(cleanQuizTurnText)
+        const missingQuestionMark = !/[?？]/.test(cleanQuizTurnText) && cleanQuizTurnText.length >= 15
+        if ((danglingQuestionEnd || missingQuestionMark) && lastTruncatedQuizRetryStep !== quizAnsweredCount.value) {
+          lastTruncatedQuizRetryStep = quizAnsweredCount.value
+          const targetStep = quizAnsweredCount.value
+          const nextQ = Math.min(activeQuizTotal.value, targetStep + 1)
+          const retrySessionId = activeSessionId
+          ;(async () => {
+            await waitForAudioPlaybackComplete()
+            if (
+              retrySessionId !== activeSessionId ||
+              !quizActive.value ||
+              quizResult.value ||
+              isPaused.value ||
+              quizAnsweredCount.value !== targetStep ||
+              !ws ||
+              ws.readyState !== WebSocket.OPEN
+            ) {
+              return
+            }
+            devLog(`🔄 Quiz question ${nextQ}/${activeQuizTotal.value} was truncated — auto-prompting next question...`)
+            sendTextTurn(
+              `You stopped before finishing Question ${nextQ}/${activeQuizTotal.value}. In the user's language (${userBrowserLang.value}), ask ONLY Question ${nextQ} clearly (starting with the localized label and number "${nextQ}:" e.g. "Question ${nextQ}:"), then stop speaking at the question mark and wait silently for the user's answer.`
+            )
+          })()
+        }
       }
     } else if (!quizActive.value && lastAiText) {
       activateVoiceTriggeredQuizIfNeeded(lastUserText, lastAiText)
@@ -2761,6 +2920,12 @@ const handleServerMessage = async (rawData) => {
     }
     if (lastAiText) {
       const { cleanedText: cleanAiText, leakedLabels } = extractLeakedPipeLabels(lastAiText)
+      if (quizActive.value && !quizResult.value) {
+        const askedQ = extractQuestionSentence(cleanAiText || lastAiText)
+        if (askedQ) {
+          lastQuizQuestionText = askedQ
+        }
+      }
       // Extract any spoken timestamps or rescued pipe-separated labels before pushing the message so links attach directly
       if (props.hasEmbeddedYoutubePlayer && !quizActive.value) {
         if (!displayedButtonsThisTurn && leakedLabels.length > 0) {
@@ -2855,6 +3020,8 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   userSpokeSinceLastTurn = false
   pendingQuizUserAnswer = ''
   quizFinalizing = false
+  lastTruncatedQuizRetryStep = -1
+  lastQuizQuestionText = ''
   quizJustActivatedThisTurn = false
   suppressPostToolAudioUntilTurnComplete = false
   turnReceivedAudio = false
@@ -3181,6 +3348,8 @@ const cleanupAndPersist = async () => {
   hasUserInteractedInSession.value = false
   pendingQuizUserAnswer = ''
   quizFinalizing = false
+  lastTruncatedQuizRetryStep = -1
+  lastQuizQuestionText = ''
   quizJustActivatedThisTurn = false
   suppressPostToolAudioUntilTurnComplete = false
   turnReceivedAudio = false
@@ -3356,6 +3525,8 @@ const startQuizSession = () => {
   zombieReconnectAttempts = 0
   emptyTurnReconnectCount = 0
   quizFinalizing = false
+  lastTruncatedQuizRetryStep = -1
+  lastQuizQuestionText = ''
   quizJustActivatedThisTurn = false
   timestampActions.value = []
   quizActive.value = true
@@ -3549,6 +3720,10 @@ defineExpose({
   flex: 0 0 auto;
   max-height: 58%;
   overflow-y: auto;
+}
+
+.gemini-live-banner-player--quiz-result {
+  max-height: 70%;
 }
 
 .suggested-questions {

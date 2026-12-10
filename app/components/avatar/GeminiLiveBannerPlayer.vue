@@ -526,6 +526,7 @@ let suppressPostToolAudioUntilTurnComplete = false
 let turnReceivedAudio = false
 let turnHadToolCall = false
 let silentTurnRetryCount = 0
+let lastSentTextTurn = ''
 let explicitThinkingActive = false
 let thinkingBargeInFrames = 0
 let turnDisplayedVideoButtons = false
@@ -626,6 +627,12 @@ const armThinkingWatchdog = (timeoutMs = 6000) => {
         silentTurnRetryCount += 1
         devLog('🔄 Thinking watchdog: Gemini transcribed user without replying — nudging via text turn:', pendingTxt)
         sendTextTurn(pendingTxt)
+        return
+      }
+      if (explicitThinkingActive && lastSentTextTurn && silentTurnRetryCount < 1 && ws && ws.readyState === WebSocket.OPEN) {
+        silentTurnRetryCount += 1
+        devLog('🔄 Thinking watchdog: no response to button/text turn — retrying:', (activeQuestionText.value || lastSentTextTurn).slice(0, 120))
+        sendTextTurn(activeQuestionText.value || lastSentTextTurn)
         return
       }
       if (quizActive.value && !quizResult.value && !pendingTxt && consecutiveUnansweredAudioEnds >= 1 && !explicitThinkingActive && zombieReconnectAttempts < 2) {
@@ -1142,20 +1149,26 @@ const waitForAudioPlaybackComplete = (maxWaitMs = 15000) => {
   })
 }
 
-const enqueuePcm24kAudio = (base64Data) => {
-  if (isPaused.value || isMuted.value || suppressPostToolAudioUntilTurnComplete) return
-  clearSpeakingEndTimer()
-  clearThinkingWatchdog()
-  clearIdleSilenceTimer()
-  agentTurnInProgress = true
+const ensurePlaybackContext = () => {
+  if (typeof window === 'undefined') return
   if (!playbackContext) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!AudioCtx) return
     playbackContext = new AudioCtx({ sampleRate: 24000 })
     nextPlaybackTime = playbackContext.currentTime
   }
   if (playbackContext.state === 'suspended') {
     playbackContext.resume().catch(() => {})
   }
+}
+
+const enqueuePcm24kAudio = (base64Data) => {
+  if (isPaused.value || isMuted.value || suppressPostToolAudioUntilTurnComplete) return
+  clearSpeakingEndTimer()
+  clearThinkingWatchdog()
+  clearIdleSilenceTimer()
+  agentTurnInProgress = true
+  ensurePlaybackContext()
 
   const binary = atob(base64Data)
   const bytes = new Uint8Array(binary.length)
@@ -1611,6 +1624,7 @@ const handleToolCall = async (toolCall) => {
 // ── WebSocket Lifecycle ────────────────────────────────────────────────────
 const sendTextTurn = (text) => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return
+  lastSentTextTurn = String(text || '').trim()
   stopScheduledAudio()
   turnWasInterrupted = false
   turnSawControlToken = false
@@ -1990,8 +2004,6 @@ const handleServerMessage = async (rawData) => {
     })
     emit('conversation-started')
 
-    await startMicCapture()
-
     if (pendingInitialQuestion) {
       const q = pendingInitialQuestion
       pendingInitialQuestion = null
@@ -1999,6 +2011,8 @@ const handleServerMessage = async (rawData) => {
     } else {
       sendTextTurn('Greet the user in 3 words maximum (e.g. "Je vous écoute." in French or "I\'m listening." in English, matching the project language) WITHOUT mentioning or repeating the title of the video.')
     }
+
+    await startMicCapture()
     return
   }
 
@@ -2177,25 +2191,35 @@ const handleServerMessage = async (rawData) => {
       abortConversation()
       return
     }
+    const isButtonOrTextRetry = !lastUserText && Boolean(lastSentTextTurn)
+    const retryCandidate = lastUserText.length >= 4 ? lastUserText : lastSentTextTurn
     if (
-      lastUserText.length >= 4 &&
+      retryCandidate &&
       !wasInterrupted &&
       !hadAudio &&
       !lastAiText &&
       !hadTool &&
-      (sawControlToken || Date.now() - lastUserSpeechAtMs >= 1500) &&
-      silentTurnRetryCount < 1 &&
+      (isButtonOrTextRetry || sawControlToken || Date.now() - lastUserSpeechAtMs >= 1500) &&
+      silentTurnRetryCount < 2 &&
       bannerState.value === 'conversation' &&
       !isPaused.value
     ) {
       silentTurnRetryCount += 1
       currentAiTranscript = ''
-      devLog('🔄 Gemini returned silent/control-token turn — auto-retrying via text turn:', lastUserText)
-      sendTextTurn(lastUserText)
+      const nextPrompt =
+        silentTurnRetryCount >= 2 && lastSentTextTurn && activeQuestionText.value
+          ? activeQuestionText.value
+          : retryCandidate
+      devLog(`🔄 Gemini returned silent/empty turn — auto-retrying (attempt ${silentTurnRetryCount}):`, nextPrompt.slice(0, 120))
+      sendTextTurn(nextPrompt)
       return
     }
-    if (hadAudio || lastAiText) {
+    if (!wasInterrupted && !hadAudio && !lastAiText && !hadTool) {
+      devLog('⚠️ Gemini returned empty turnComplete (no audio, no text, no tool)')
+    }
+    if (hadAudio || lastAiText || hadTool) {
       silentTurnRetryCount = 0
+      lastSentTextTurn = ''
     }
     if (wasJustActivated) {
       pendingQuizUserAnswer = ''
@@ -2303,6 +2327,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   turnReceivedAudio = false
   turnHadToolCall = false
   silentTurnRetryCount = 0
+  lastSentTextTurn = ''
   explicitThinkingActive = false
   thinkingBargeInFrames = 0
   turnDisplayedVideoButtons = false
@@ -2564,6 +2589,7 @@ const cleanupAndPersist = async () => {
   turnReceivedAudio = false
   turnHadToolCall = false
   silentTurnRetryCount = 0
+  lastSentTextTurn = ''
   explicitThinkingActive = false
   thinkingBargeInFrames = 0
   turnDisplayedVideoButtons = false
@@ -2651,6 +2677,7 @@ const cleanupAndPersist = async () => {
 
 // ── Public Controls (compatible with VideoPlayerCard) ──────────────────────
 const handleBannerClick = () => {
+  ensurePlaybackContext()
   if (bannerState.value === 'initial') {
     activeQuestionText.value = ''
     quizResult.value = null
@@ -2663,6 +2690,7 @@ const handleBannerClick = () => {
 }
 
 const handleSuggestedQuestion = (q) => {
+  ensurePlaybackContext()
   quizResult.value = null
   quizActive.value = false
   normalReconnectAttempts = 0
@@ -2679,6 +2707,13 @@ const handleSuggestedQuestion = (q) => {
     pendingInitialQuestion = questionPrompt
     lastInitialQuestion = questionPrompt
   } else if (bannerState.value === 'conversation') {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      isPaused.value = false
+      isMuted.value = false
+      bannerState.value = 'initial'
+      startSession(questionPrompt)
+      return
+    }
     if (isPaused.value) resumeAgent({ pauseExternalMedia: true })
     sendTextTurn(questionPrompt)
   }
@@ -2692,6 +2727,7 @@ const buildQuizStartPrompt = (totalQ, fr) => {
 }
 
 const startQuizSession = () => {
+  ensurePlaybackContext()
   const totalQ = configuredQuizTotal.value
   activeQuizTotal.value = totalQ
   quizResult.value = null
@@ -2714,6 +2750,13 @@ const startQuizSession = () => {
     pendingInitialQuestion = prompt
     lastInitialQuestion = prompt
   } else if (bannerState.value === 'conversation') {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      isPaused.value = false
+      isMuted.value = false
+      bannerState.value = 'initial'
+      startSession(prompt)
+      return
+    }
     if (isPaused.value) resumeAgent({ pauseExternalMedia: true })
     sendTextTurn(prompt)
   }

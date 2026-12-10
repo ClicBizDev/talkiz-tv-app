@@ -1,36 +1,42 @@
 <template>
   <v-dialog v-model="dialogModel" max-width="490" width="calc(100% - 24px)">
-    <v-card rounded="xl" class="pa-2">
+    <v-card rounded="xl" class="pa-2 d-flex flex-column account-dialog-card">
       <!-- Header -->
-      <v-card-title class="d-flex align-center justify-space-between pb-1">
+      <v-card-title class="d-flex align-center justify-space-between pb-1 flex-shrink-0">
         <span class="text-h6 font-weight-bold">{{ t('account.title') }}</span>
         <v-btn icon variant="text" size="small" @click="dialogModel = false">
           <v-icon>mdi-close</v-icon>
         </v-btn>
       </v-card-title>
 
-      <v-tabs
-        v-model="activeTab"
-        color="primary"
-        density="compact"
-        grow
-        class="mx-3 mt-1"
-        style="border-bottom: 1px solid #e2e8f0;"
-      >
-        <v-tab value="profile" class="text-none font-weight-semibold">
-          <v-icon start size="17">mdi-account-outline</v-icon>
-          {{ t('account.tabs.profile') }}
-        </v-tab>
-        <v-tab value="settings" class="text-none font-weight-semibold">
-          <v-icon start size="17">mdi-cog-outline</v-icon>
-          {{ t('account.tabs.settings') }}
-        </v-tab>
-      </v-tabs>
+      <div class="account-tabs-bar mx-3 mt-1 flex-shrink-0" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'profile'"
+          class="account-tab-btn"
+          :class="{ 'account-tab-btn--active': activeTab === 'profile' }"
+          @click="activeTab = 'profile'"
+        >
+          <v-icon size="17">mdi-account-outline</v-icon>
+          <span>{{ t('account.tabs.profile') }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'settings'"
+          class="account-tab-btn"
+          :class="{ 'account-tab-btn--active': activeTab === 'settings' }"
+          @click="activeTab = 'settings'"
+        >
+          <v-icon size="17">mdi-cog-outline</v-icon>
+          <span>{{ t('account.tabs.settings') }}</span>
+        </button>
+      </div>
 
-      <v-card-text class="pt-4">
-        <v-window v-model="activeTab">
-          <!-- ==================== TAB 1 : PROFIL ==================== -->
-          <v-window-item value="profile">
+      <v-card-text class="pt-4 account-dialog-body">
+        <!-- ==================== TAB 1 : PROFIL ==================== -->
+        <div v-if="activeTab === 'profile'">
             <!-- Identity -->
             <div class="d-flex align-center ga-3 mb-5 pa-3 rounded-lg" style="background: #f8fafc; border: 1px solid #e2e8f0;">
               <v-avatar size="48" color="primary">
@@ -54,53 +60,49 @@
             </div>
 
             <!-- Plan, Credits & Videos -->
-            <v-list density="compact" class="rounded-lg mb-4" style="border: 1px solid #e2e8f0;">
-              <v-list-item>
-                <template #prepend>
-                  <v-icon color="amber-darken-2" class="mr-2">mdi-crown-outline</v-icon>
-                </template>
-                <v-list-item-title class="text-body-2 font-weight-medium">{{ t('account.currentPlan') }}</v-list-item-title>
-                <template #append>
-                  <span class="text-body-2 font-weight-bold text-grey-darken-3">
-                    {{ authStore.isPaidPlan ? t('account.plans.pro') : t('account.plans.freeTrial') }}
-                  </span>
-                </template>
-              </v-list-item>
+            <div class="rounded-lg mb-4 overflow-hidden" style="border: 1px solid #e2e8f0; background: #ffffff;">
+              <div class="d-flex align-center justify-space-between ga-2 px-3 py-3">
+                <div class="d-flex align-center ga-2" style="min-width: 0;">
+                  <v-icon color="amber-darken-2" class="flex-shrink-0">mdi-crown-outline</v-icon>
+                  <span class="text-body-2 font-weight-medium">{{ t('account.currentPlan') }}</span>
+                </div>
+                <span class="text-body-2 font-weight-bold text-grey-darken-3 flex-shrink-0 text-right">
+                  {{ authStore.isPaidPlan ? t('account.plans.pro') : t('account.plans.freeTrial') }}
+                </span>
+              </div>
 
               <v-divider />
 
-              <v-list-item>
-                <template #prepend>
-                  <v-icon color="primary" class="mr-2">mdi-timer-outline</v-icon>
-                </template>
-                <v-list-item-title class="text-body-2 font-weight-medium">{{ t('account.remainingCredits') }}</v-list-item-title>
-                <v-list-item-subtitle class="text-caption">{{ t('account.creditRate') }}</v-list-item-subtitle>
-                <template #append>
-                  <v-chip
-                    size="small"
-                    :color="creditChipColor"
-                    variant="flat"
-                    class="font-weight-bold"
-                  >
-                    {{ authStore.formattedCredits }} {{ t('common.min') }}
-                  </v-chip>
-                </template>
-              </v-list-item>
+              <div class="d-flex align-center justify-space-between ga-2 px-3 py-3">
+                <div class="d-flex align-center ga-2" style="min-width: 0;">
+                  <v-icon color="primary" class="flex-shrink-0">mdi-timer-outline</v-icon>
+                  <div style="min-width: 0;">
+                    <div class="text-body-2 font-weight-medium" style="line-height: 1.3;">{{ t('account.remainingCredits') }}</div>
+                    <div class="text-caption text-grey-darken-1" style="line-height: 1.3;">{{ t('account.creditRate') }}</div>
+                  </div>
+                </div>
+                <v-chip
+                  size="small"
+                  :color="creditChipColor"
+                  variant="flat"
+                  class="font-weight-bold flex-shrink-0"
+                >
+                  {{ authStore.formattedCredits }} {{ t('common.min') }}
+                </v-chip>
+              </div>
 
               <v-divider />
 
-              <v-list-item>
-                <template #prepend>
-                  <v-icon color="primary" class="mr-2">mdi-play-box-multiple-outline</v-icon>
-                </template>
-                <v-list-item-title class="text-body-2 font-weight-medium">{{ t('account.analyzedVideos') }}</v-list-item-title>
-                <template #append>
-                  <span class="text-body-2 font-weight-bold text-grey-darken-3">
-                    {{ authStore.isPaidPlan ? videosStore.videos.length : `${videosStore.videos.length} / ${authStore.maxVideos}` }}
-                  </span>
-                </template>
-              </v-list-item>
-            </v-list>
+              <div class="d-flex align-center justify-space-between ga-2 px-3 py-3">
+                <div class="d-flex align-center ga-2" style="min-width: 0;">
+                  <v-icon color="primary" class="flex-shrink-0">mdi-play-box-multiple-outline</v-icon>
+                  <span class="text-body-2 font-weight-medium">{{ t('account.analyzedVideos') }}</span>
+                </div>
+                <span class="text-body-2 font-weight-bold text-grey-darken-3 flex-shrink-0">
+                  {{ authStore.isPaidPlan ? videosStore.videos.length : `${videosStore.videos.length} / ${authStore.maxVideos}` }}
+                </span>
+              </div>
+            </div>
 
             <!-- Primary Actions -->
             <v-btn
@@ -143,19 +145,18 @@
                 color="error"
                 variant="flat"
                 size="small"
-                class="text-none font-weight-bold"
-                height="38"
+                class="text-none font-weight-bold account-wrap-btn"
                 rounded="lg"
                 @click="openDeleteConfirm"
               >
-                <v-icon start size="17">mdi-delete-forever-outline</v-icon>
-                {{ t('account.dangerZone.button') }}
+                <v-icon start size="17" class="flex-shrink-0">mdi-delete-forever-outline</v-icon>
+                <span>{{ t('account.dangerZone.button') }}</span>
               </v-btn>
             </div>
-          </v-window-item>
+        </div>
 
-          <!-- ==================== TAB 2 : PARAMÈTRES ==================== -->
-          <v-window-item value="settings">
+        <!-- ==================== TAB 2 : PARAMÈTRES ==================== -->
+        <div v-else>
             <!-- Voice Selection -->
             <div class="mb-4">
               <div class="d-flex align-center justify-space-between mb-1">
@@ -270,8 +271,7 @@
               <v-icon size="16" color="success">mdi-check-circle-outline</v-icon>
               <span>{{ t('account.settings.saved') }}</span>
             </div>
-          </v-window-item>
-        </v-window>
+        </div>
       </v-card-text>
     </v-card>
 
@@ -500,3 +500,61 @@ const executeAccountDeletion = async () => {
   }
 }
 </script>
+
+<style scoped>
+.account-dialog-card {
+  max-height: calc(100dvh - 32px);
+}
+
+.account-dialog-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.account-tabs-bar {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #f1f5f9;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.account-tab-btn {
+  flex: 1 1 0;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.account-tab-btn--active {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.account-wrap-btn {
+  height: auto !important;
+  min-height: 40px;
+  padding: 8px 12px !important;
+}
+
+.account-wrap-btn :deep(.v-btn__content) {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}
+</style>

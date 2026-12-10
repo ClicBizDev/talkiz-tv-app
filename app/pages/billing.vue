@@ -1,5 +1,5 @@
 <template>
-  <div class="d-flex flex-column align-center px-3 py-5 px-sm-4 py-sm-8" style="max-width: 980px; margin: 0 auto;">
+  <div class="d-flex flex-column align-center w-100 billing-page px-3 py-5 px-sm-4 py-sm-8" style="max-width: 980px; margin: 0 auto;">
     <!-- Back link -->
     <div class="w-100 d-flex align-center justify-space-between mb-5 mb-sm-6 flex-wrap ga-2">
       <v-btn variant="text" color="grey-darken-2" class="text-none px-1" to="/">
@@ -18,17 +18,17 @@
     </div>
 
     <!-- Header -->
-    <div class="text-center mb-5 mb-sm-6" style="max-width: 640px;">
+    <div class="text-center mb-5 mb-sm-6 w-100 px-1" style="max-width: 640px;">
       <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: #0f172a;">
         {{ t('billing.title') }}
       </h1>
       <p class="text-body-2 text-sm-body-1 text-grey-darken-2 mb-4">
         <strong>{{ t('billing.subtitleStrong') }}</strong>{{ t('billing.subtitleAfter') }}
       </p>
-      <v-chip color="white" variant="flat" class="px-4 py-2 text-caption font-weight-medium" style="border: 1px solid #cbd5e1; color: #334155;">
-        <v-icon start size="16" color="success">mdi-gift-outline</v-icon>
-        {{ t('billing.freePlanBanner') }}
-      </v-chip>
+      <div class="billing-free-banner d-inline-flex align-center justify-center ga-2 px-4 py-2 rounded-xl text-caption font-weight-medium text-center">
+        <v-icon size="16" color="success" class="flex-shrink-0">mdi-gift-outline</v-icon>
+        <span>{{ t('billing.freePlanBanner') }}</span>
+      </div>
     </div>
 
     <!-- Info alert if Stripe link not yet configured -->
@@ -45,7 +45,8 @@
     </v-alert>
 
     <!-- Pricing cards -->
-    <v-row class="w-100" align="stretch">
+    <div class="w-100">
+      <v-row align="stretch">
       <v-col v-for="plan in plans" :key="plan.id" cols="12" sm="6" md="4">
         <v-card
           class="pa-5 pa-sm-6 h-100 d-flex flex-column rounded-xl"
@@ -107,9 +108,10 @@
           </v-btn>
         </v-card>
       </v-col>
-    </v-row>
+      </v-row>
+    </div>
 
-    <div class="text-caption text-grey mt-8 d-flex align-center ga-2 text-center">
+    <div class="text-caption text-grey mt-8 d-flex align-center justify-center flex-wrap ga-2 text-center px-2">
       <v-icon size="16">mdi-shield-check-outline</v-icon>
       {{ t('billing.securityFooter') }}
     </div>
@@ -216,3 +218,21 @@ const startStripeCheckout = (plan) => {
   }
 }
 </script>
+
+<style scoped>
+.billing-page {
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.billing-free-banner {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.45;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  box-sizing: border-box;
+}
+</style>

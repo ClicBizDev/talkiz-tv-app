@@ -534,6 +534,16 @@ let turnSawControlToken = false
 let speechFramesInTurn = 0
 let consecutiveUnansweredAudioEnds = 0
 let zombieReconnectAttempts = 0
+let activeSessionId = 0
+
+const closeSocketQuietly = (sock) => {
+  if (!sock) return
+  sock.onopen = null
+  sock.onmessage = null
+  sock.onerror = null
+  sock.onclose = null
+  try { sock.close() } catch (_) {}
+}
 
 const IDLE_AUTO_PAUSE_MS = 20000 // Auto-pause after 20s of silence to stop billing/streaming
 
@@ -565,7 +575,8 @@ const recoverUnresponsiveSession = () => {
 
   const oldWs = ws
   ws = null
-  try { oldWs?.close() } catch (_) {}
+  activeSessionId += 1
+  closeSocketQuietly(oldWs)
   stopMicCapture()
   stopScheduledAudio()
   currentUserTranscript = ''
@@ -584,8 +595,8 @@ const recoverUnresponsiveSession = () => {
   } else {
     startSession(
       isFr.value
-        ? 'Excusez-moi, je ne vous ai pas entendu. Pouvez-vous répéter votre question ?'
-        : 'Sorry, I did not catch that. Could you repeat your question?'
+        ? '(Instruction système : la connexion audio vient d\'être rétablie. Dis uniquement en une courte phrase : "Je vous écoute, pouvez-vous répéter ?" — ne lance PAS de quiz et ne pose PAS de question sur la vidéo.)'
+        : '(System instruction: the audio connection just reconnected. Say ONLY in one short sentence: "I\'m listening, could you repeat that?" — do NOT start a quiz and do NOT ask a question about the video.)'
     )
   }
   return true
@@ -617,7 +628,7 @@ const armThinkingWatchdog = (timeoutMs = 6000) => {
         sendTextTurn(pendingTxt)
         return
       }
-      if (!pendingTxt && consecutiveUnansweredAudioEnds >= 1 && !explicitThinkingActive && zombieReconnectAttempts < 2) {
+      if (quizActive.value && !quizResult.value && !pendingTxt && consecutiveUnansweredAudioEnds >= 1 && !explicitThinkingActive && zombieReconnectAttempts < 2) {
         if (recoverUnresponsiveSession()) return
       }
       explicitThinkingActive = false
@@ -993,7 +1004,11 @@ STRICT GROUNDING & WEB SEARCH RULES:
   2. Ask concisely if they want a web search (e.g. "Cette information n'est pas dans la vidéo. Je recherche sur le web ?" in French or "This isn't in the video. Search the web?" in English).
   3. NEVER use Google Search until the user explicitly agrees ("yes", "oui", "go ahead", etc.).
   4. Once the user explicitly agrees, use Google Search to answer and clearly mention that the answer comes from a web search.
-- Keep spoken replies concise, conversational, and direct (2 to 4 sentences unless the user asks for details).`
+- Keep spoken replies concise, conversational, and direct (2 to 4 sentences unless the user asks for details).
+CONVERSATION CLOSING & NO-FILLER RULES (CRITICAL):
+- NEVER end an answer with follow-up filler questions like "Y a-t-il d'autres aspects de la vidéo que vous souhaitez explorer ?", "Avez-vous d'autres questions ?", "Souhaitez-vous en savoir plus ?", or "Is there anything else?". Finish your answer cleanly and stop speaking.
+- Outside a quiz, whenever the user stops asking questions or says a non-question acknowledgment, thanks, short comment, or closing phrase (e.g. "ok", "ok merci", "merci", "d'accord", "super", "parfait", "compris", "c'est bon", "c'est tout", "non", "non merci", "au revoir", "thanks", "got it", "that's all", "no", "bye"): call end_conversation() IMMEDIATELY and say NOTHING at all (do NOT say "Il n'y a pas de quoi", "De rien", "À bientôt", or any follow-up question).
+- Exceptions — do NOT call end_conversation() when the user confirms a web search you just offered ("oui" / "yes" / "ok"), or when they make a request about the video (e.g. "montre-moi ce passage", "lance le quiz", "explique...", "parle-moi de...").`
 
   if (props.hasEmbeddedYoutubePlayer) {
     prompt += `
@@ -1047,7 +1062,7 @@ const buildToolDeclarations = () => {
   const decls = [
     {
       name: 'end_conversation',
-      description: 'Call this when the user says goodbye or wants to end the voice conversation.',
+      description: 'Call this IMMEDIATELY and silently (without speaking) when the user says goodbye, stops asking questions, or makes a non-question acknowledgment/thanks/closing remark (e.g. "ok", "ok merci", "merci", "d\'accord", "super", "parfait", "c\'est bon", "c\'est tout", "non", "thanks", "got it", "that\'s all", "no", "bye"). Do NOT call it if the user is confirming a web search ("oui"/"yes") or asking to play a video passage, explain a topic, or start a quiz.',
     },
   ]
 
@@ -1311,10 +1326,15 @@ const handleCapturedPcmChunk = (input) => {
       }
       const spokenFrames = speechFramesInTurn
       speechFramesInTurn = 0
-      consecutiveUnansweredAudioEnds += 1
-      if (consecutiveUnansweredAudioEnds >= 2) {
-        userSpokeSinceLastTurn = false
-        if (recoverUnresponsiveSession()) return
+      if (spokenFrames >= 8) {
+        consecutiveUnansweredAudioEnds += 1
+        if (
+          (quizActive.value && !quizResult.value && consecutiveUnansweredAudioEnds >= 2) ||
+          (!quizActive.value && consecutiveUnansweredAudioEnds >= 3)
+        ) {
+          userSpokeSinceLastTurn = false
+          if (recoverUnresponsiveSession()) return
+        }
       }
       // Show thinking animation while Gemini processes the user's utterance
       hasUserInteractedInSession.value = true
@@ -1564,8 +1584,11 @@ const handleToolCall = async (toolCall) => {
             note: 'Quiz is still active! Do NOT close the session — call finish_quiz instead to display the user score and announce it.',
           }
         } else {
-          scheduleCloseAfterSpeech()
-          result = { status: 'closing_after_farewell', note: 'Say ONLY a 2-word goodbye (e.g. "À bientôt !" in French or "See you soon!" in English); the session will close automatically once you finish speaking.' }
+          devLog('👋 Silent conversation end (end_conversation tool)')
+          suppressPostToolAudioUntilTurnComplete = true
+          stopScheduledAudio()
+          abortConversation()
+          return
         }
       }
     } catch (err) {
@@ -1858,6 +1881,65 @@ const finalizeQuizFromLocalSteps = (feedbackText = '') => {
   quizActive.value = false
 }
 
+const isPureClosingOrNonQuestionUtterance = (text = '') => {
+  if (quizActive.value || !text) return false
+  const raw = String(text).trim()
+  if (!raw || raw.includes('?')) return false
+
+  let lastAssistantText = ''
+  for (let i = transcriptEntries.length - 1; i >= 0; i--) {
+    if (transcriptEntries[i]?.role === 'assistant') {
+      lastAssistantText = String(transcriptEntries[i].content || '')
+      break
+    }
+  }
+  const hasRealExchange =
+    transcriptEntries.length >= 2 ||
+    lastAssistantText.length > 25 ||
+    /(d['’]autres questions|other questions)/i.test(lastAssistantText)
+  if (!hasRealExchange) return false
+
+  const normalized = raw
+    .toLowerCase()
+    .replace(/[.!,;:…"'«»()[\]]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!normalized) return false
+
+  const words = normalized.split(' ').filter(Boolean)
+  if (words.length > 8) return false
+
+  const questionOrRequestRe = /\b(comment|pourquoi|quand|quel|quelle|quels|quelles|qui|quoi|où|combien|est-ce|peux|pouvez|dis|explique|parle|montre|joue|mets|lance|quiz|quizz|vidéo|passage|continue|détaille|précise|exemple|cherche|recherche|web|what|why|when|where|who|how|which|can|could|tell|explain|show|play|watch|start|search|more|detail|example)\b/i
+  if (questionOrRequestRe.test(normalized)) return false
+
+  const offeredWebSearch = /(recherche(?:r)?\s+sur\s+le\s+web|search\s+the\s+web)/i.test(lastAssistantText)
+  const explicitNegativeOrGoodbyeRe = /^(?:non(?:\s+merci)?(?:\s+(?:c['’]est\s+bon|c['’]est\s+tout|ça\s+va))?|rien(?:\s+d['’]autre)?|au\s+revoir|à\s+bientôt|à\s+plus|no(?:\s+thanks)?|nothing(?:\s+else)?|bye|goodbye)$/i
+  if (offeredWebSearch) {
+    return explicitNegativeOrGoodbyeRe.test(normalized)
+  }
+
+  const closingPhrases = [
+    'ok', 'okay', 'merci beaucoup', 'merci bien', 'merci', "d'accord", 'd accord',
+    'super', 'parfait', 'très bien', 'tres bien', 'génial', 'genial', 'cool', 'top',
+    "j'ai compris", 'j ai compris', "c'est compris", 'c est compris', 'compris',
+    "c'est clair", 'c est clair', "c'est noté", 'c est note', "c'est bon", 'c est bon',
+    "c'est tout", 'c est tout', "c'est parfait", 'c est parfait', 'ça marche', 'ca marche',
+    'ça va', 'ca va', 'ça me va', 'ca me va', "rien d'autre", 'rien d autre', 'rien',
+    'non merci', 'non', "pas d'autres questions", "pas d'autre question",
+    "je n'ai plus de questions", "je n'ai plus de question", "j'ai plus de questions", "j'ai plus de question",
+    'au revoir', 'à bientôt', 'a bientot', 'à plus', 'a plus', 'bonne journée', 'bonne journee',
+    'bonne soirée', 'bonne soiree', 'salut', 'ciao', 'bye', 'goodbye', 'see you',
+    'thank you', 'thanks', 'got it', 'understood', 'makes sense', 'all good',
+    "that's all", 'thats all', "that's it", 'thats it', 'nothing else',
+    'no thanks', 'no more questions', 'no', 'perfect', 'great', 'awesome', 'nice', 'fine',
+  ]
+  const phraseAlternation = closingPhrases
+    .map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'))
+    .join('|')
+  const pureClosingRe = new RegExp(`^(?:${phraseAlternation})(?:\\s+(?:${phraseAlternation}))*$`, 'i')
+  return pureClosingRe.test(normalized)
+}
+
 const activateVoiceTriggeredQuizIfNeeded = (userText, aiText) => {
   if (quizActive.value) return false
   const cleanUser = String(userText || '').trim()
@@ -2024,6 +2106,11 @@ const handleServerMessage = async (rawData) => {
   if (sc.modelTurn?.parts) {
     for (const part of sc.modelTurn.parts) {
       if (part.inlineData?.mimeType?.startsWith('audio/') && part.inlineData?.data) {
+        if (!turnReceivedAudio && !quizActive.value && currentUserTranscript.trim() && isPureClosingOrNonQuestionUtterance(currentUserTranscript.trim())) {
+          devLog('👋 Silent conversation end (non-question / closing user turn):', currentUserTranscript.trim())
+          abortConversation()
+          return
+        }
         consecutiveUnansweredAudioEnds = 0
         zombieReconnectAttempts = 0
         turnReceivedAudio = true
@@ -2084,6 +2171,11 @@ const handleServerMessage = async (rawData) => {
           ? `${pendingQuizUserAnswer} ${lastUserText}`
           : lastUserText
       }
+    }
+    if (!quizActive.value && lastUserText && isPureClosingOrNonQuestionUtterance(lastUserText)) {
+      devLog('👋 Silent conversation end (non-question / closing user turn):', lastUserText)
+      abortConversation()
+      return
     }
     if (
       lastUserText.length >= 4 &&
@@ -2223,6 +2315,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   pendingInitialQuestion = initialQuestion
   lastInitialQuestion = initialQuestion
   bannerState.value = 'connecting'
+  const sessionId = ++activeSessionId
 
   const voiceToUse = forcedVoice || resolveGeminiVoice(props.voiceType)
 
@@ -2231,14 +2324,17 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
       projectUid: props.projectUid,
     })
 
+    if (sessionId !== activeSessionId || bannerState.value !== 'connecting') return
+
     if (!data?.wsUrl || !data?.model) {
       throw new Error('Could not initialize Gemini Live session')
     }
 
-    ws = new WebSocket(data.wsUrl)
-    const currentWs = ws
+    const currentWs = new WebSocket(data.wsUrl)
+    ws = currentWs
 
-    ws.onopen = () => {
+    currentWs.onopen = () => {
+      if (sessionId !== activeSessionId || currentWs !== ws || currentWs.readyState !== WebSocket.OPEN) return
       const toolsList = buildToolDeclarations()
       const setupPayload = {
         setup: {
@@ -2271,17 +2367,21 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           ...(toolsList && toolsList.length > 0 ? { tools: toolsList } : {}),
         },
       }
-      ws.send(JSON.stringify(setupPayload))
+      currentWs.send(JSON.stringify(setupPayload))
     }
 
-    ws.onmessage = (evt) => handleServerMessage(evt.data)
+    currentWs.onmessage = (evt) => {
+      if (sessionId !== activeSessionId || currentWs !== ws) return
+      handleServerMessage(evt.data)
+    }
 
-    ws.onerror = (err) => {
+    currentWs.onerror = (err) => {
+      if (sessionId !== activeSessionId) return
       console.error('[GeminiLive] WebSocket error:', err)
     }
 
-    ws.onclose = async (evt) => {
-      if (ws && ws !== currentWs) return
+    currentWs.onclose = async (evt) => {
+      if (sessionId !== activeSessionId) return
       const closeInfo = `code=${evt?.code} reason="${evt?.reason || ''}"`
       const isClientInactivityClose = isPaused.value || (evt?.code === 1008 && /inactivity/i.test(evt?.reason || ''))
       devLog('🔌 WebSocket closed ' + closeInfo)
@@ -2289,7 +2389,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         console.warn(`[${formatLogTimestamp()}] [GeminiLive] 🔌 Unexpected WebSocket close: ` + closeInfo)
       }
       // If Gemini rejected the requested voice (or setup) before setupComplete, auto-retry once with safe fallback voice "Aoede"
-      if (!setupCompleted && !retriedWithFallbackVoice && voiceToUse !== 'Aoede') {
+      if (!setupCompleted && evt?.code !== 1000 && !retriedWithFallbackVoice && voiceToUse !== 'Aoede') {
         console.warn(`[${formatLogTimestamp()}] [GeminiLive] Setup closed before ready with voice "${voiceToUse}" (${closeInfo}). Retrying with fallback voice "Aoede"...`)
         retriedWithFallbackVoice = true
         ws = null
@@ -2307,7 +2407,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
       if (setupCompleted && activePlaybackSources.length > 0) {
         await waitForAudioPlaybackComplete()
       }
-      if (ws && ws !== currentWs) return
+      if (sessionId !== activeSessionId) return
       if (isPaused.value) {
         devLog('💤 Idle WebSocket closed while paused — staying paused until user resumes')
         ws = null
@@ -2431,10 +2531,11 @@ const cleanupAndPersist = async () => {
   try { playbackContext?.close() } catch (_) {}
   playbackContext = null
 
+  activeSessionId += 1
   if (ws) {
     const oldWs = ws
     ws = null
-    try { oldWs.close() } catch (_) {}
+    closeSocketQuietly(oldWs)
   }
 
   const startedAtMs = sessionStartTimeMs

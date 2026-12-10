@@ -93,8 +93,9 @@
                   :color="creditChipColor"
                   variant="flat"
                   class="font-weight-bold flex-shrink-0"
+                  style="font-variant-numeric: tabular-nums;"
                 >
-                  {{ authStore.formattedCredits }} {{ t('common.min') }}
+                  {{ authStore.formattedRemainingTime }}
                 </v-chip>
               </div>
 
@@ -442,9 +443,10 @@ const onQuizCountChange = async (quizQuestions) => {
 }
 
 const creditChipColor = computed(() => {
-  const b = Number(authStore.creditBudget ?? 0)
-  if (b <= 0) return 'error'
-  if (b < 5) return 'orange'
+  const sec = authStore.liveRemainingSeconds
+  if (sec === null) return 'success'
+  if (sec <= 0) return 'error'
+  if (sec < 300) return 'orange'
   return 'success'
 })
 

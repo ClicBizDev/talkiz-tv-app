@@ -124,8 +124,8 @@
                   >
                     mdi-timer-outline
                   </v-icon>
-                  <span class="text-caption font-weight-bold text-no-wrap" :style="{ color: creditTextColor }">
-                    {{ authStore.formattedCredits }}<span class="d-none d-sm-inline"> {{ t('common.min') }}</span>
+                  <span class="text-caption font-weight-bold text-no-wrap credits-time-value" :style="{ color: creditTextColor }">
+                    {{ authStore.formattedRemainingTime }}
                   </span>
                 </div>
               </template>
@@ -464,16 +464,18 @@ const signInWithGoogleHeader = async () => {
 }
 
 const creditIconColor = computed(() => {
-  const b = Number(authStore.creditBudget ?? 1)
-  if (b <= 0) return 'error'
-  if (b < 5) return 'orange-darken-2'
+  const sec = authStore.liveRemainingSeconds
+  if (sec === null) return 'success'
+  if (sec <= 0) return 'error'
+  if (sec < 300) return 'orange-darken-2'
   return 'success'
 })
 
 const creditTextColor = computed(() => {
-  const b = Number(authStore.creditBudget ?? 1)
-  if (b <= 0) return '#dc2626'
-  if (b < 5) return '#ea580c'
+  const sec = authStore.liveRemainingSeconds
+  if (sec === null) return '#0f172a'
+  if (sec <= 0) return '#dc2626'
+  if (sec < 300) return '#ea580c'
   return '#0f172a'
 })
 
@@ -510,9 +512,9 @@ onMounted(() => {
   })
   authListener = data.subscription
 
-  // Silently refresh remaining conversation time every 30 seconds while tab is visible
+  // Silently refresh remaining conversation time every 30 seconds while tab is visible (pause during live session to keep 1s ticks monotonic)
   creditsRefreshInterval = setInterval(() => {
-    if (authStore.isAuthenticated && typeof document !== 'undefined' && !document.hidden) {
+    if (authStore.isAuthenticated && !authStore.isVoiceSessionActive && typeof document !== 'undefined' && !document.hidden) {
       authStore.refreshCredits(supabase, { silent: true })
     }
   }, 30000)
@@ -747,6 +749,10 @@ onUnmounted(() => {
     font-size: 1.875rem;
     line-height: 2.25rem;
   }
+}
+
+.credits-time-value {
+  font-variant-numeric: tabular-nums;
 }
 
 .credits-pill {

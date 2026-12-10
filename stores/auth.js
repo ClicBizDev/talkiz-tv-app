@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import videoService from '../app/services/video.service.js'
-import { setAccessToken } from '../app/services/api.js'
+import { apiClient, setAccessToken } from '../app/services/api.js'
 import { useQuizMastery } from '../app/composables/useQuizMastery.js'
 import {
     DEFAULT_GEMINI_VOICE,
@@ -12,6 +12,7 @@ import {
 } from '../app/constants/geminiVoices.js'
 
 const getLocalSettingsKey = (clientUid) => `talkiz_user_settings_${clientUid || 'anon'}`
+const getPendingBillingKey = (clientUid) => `talkiz_pending_billing_${clientUid || 'anon'}`
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -31,16 +32,31 @@ export const useAuthStore = defineStore('auth', {
         isRefreshingCredits: false,
         profileReady: false,
         isVoiceSessionActive: false,
+        liveUnbilledSeconds: 0,
         billingDialogOpen: false,
     }),
 
     getters: {
         isAuthenticated: (state) => !!state.clientUid && state.clientUid !== 'undefined',
-        hasCredits: (state) => state.creditBudget === null || Number(state.creditBudget) > 0,
+        hasCredits: (state) => state.creditBudget === null || Math.round(Number(state.creditBudget) * 60) > 0,
+        liveRemainingSeconds: (state) => {
+            if (state.creditBudget === null || state.creditBudget === undefined) return null
+            const baseSec = Math.max(0, Math.round(Number(state.creditBudget) * 60))
+            const unbilled = Math.max(0, Math.floor(Number(state.liveUnbilledSeconds) || 0))
+            return Math.max(0, baseSec - unbilled)
+        },
+        formattedRemainingTime() {
+            const totalSec = this.liveRemainingSeconds
+            if (totalSec === null || totalSec === undefined) return '—'
+            const mins = Math.floor(totalSec / 60)
+            const secs = totalSec % 60
+            return `${mins}m ${String(secs).padStart(2, '0')}s`
+        },
         formattedCredits: (state) => {
             if (state.creditBudget === null || state.creditBudget === undefined) return '—'
             const val = Number(state.creditBudget)
-            return Number.isInteger(val) ? String(val) : val.toFixed(1)
+            if (Number.isInteger(val)) return String(val)
+            return val < 1 && val > 0 ? val.toFixed(2) : val.toFixed(1)
         },
         initials: (state) => {
             const source = state.fullName || state.clientEmail || 'U'
@@ -108,9 +124,71 @@ export const useAuthStore = defineStore('auth', {
                     }
                 }
 
+                await this.flushPendingLocalBilling()
                 await this.refreshCredits(supabase)
                 await this.loadUserSettings()
                 return true
+            },
+
+        async flushPendingLocalBilling() {
+                if (typeof localStorage === 'undefined' || !this.clientUid) return
+                const key = getPendingBillingKey(this.clientUid)
+                let parsed = null
+                try {
+                    const raw = localStorage.getItem(key)
+                    if (!raw) return
+                    parsed = JSON.parse(raw)
+                } catch {
+                    try { localStorage.removeItem(key) } catch {}
+                    return
+                }
+                const list = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? [parsed] : [])
+                if (list.length === 0) {
+                    try { localStorage.removeItem(key) } catch {}
+                    return
+                }
+                const maxAgeMs = 24 * 60 * 60 * 1000
+                const now = Date.now()
+                const remaining = []
+                for (const item of list) {
+                    const sid = String(item?.sessionId || '').trim()
+                    const projUid = String(item?.projUid || '').trim()
+                    const totalSec = Math.floor(Number(item?.totalSeconds) || 0)
+                    const updatedAt = Number(item?.updatedAt || now)
+                    if (!sid || !projUid || totalSec <= 0 || now - updatedAt > maxAgeMs) continue
+                    try {
+                        const res = await apiClient().post('/project/consume-time', {
+                            proj_uid: projUid,
+                            session_id: sid,
+                            total_seconds: totalSec,
+                        })
+                        if (res?.data?.results?.newBudget !== undefined && res.data.results.newBudget !== null) {
+                            this.creditBudget = Number(res.data.results.newBudget)
+                        }
+                    } catch {
+                        remaining.push(item)
+                    }
+                }
+                try {
+                    if (remaining.length > 0) {
+                        localStorage.setItem(key, JSON.stringify(remaining))
+                    } else {
+                        localStorage.removeItem(key)
+                    }
+                } catch {}
+            },
+
+        setLiveUnbilledSeconds(sec) {
+                this.liveUnbilledSeconds = Math.max(0, Math.floor(Number(sec) || 0))
+            },
+
+        applyServerBudgetSync(newBudget, newlyBilledSec = 0) {
+                if (newBudget !== undefined && newBudget !== null) {
+                    this.creditBudget = Number(newBudget)
+                }
+                if (newlyBilledSec > 0) {
+                    this.liveUnbilledSeconds = Math.max(0, this.liveUnbilledSeconds - Math.floor(newlyBilledSec))
+                }
             },
 
         async refreshCredits(supabase, { silent = false } = {}) {
@@ -218,6 +296,7 @@ export const useAuthStore = defineStore('auth', {
                 this.savingSettings = false
                 this.profileReady = false
                 this.isVoiceSessionActive = false
+                this.liveUnbilledSeconds = 0
                 this.billingDialogOpen = false
                 useQuizMastery().clearAllMastery()
                 setAccessToken('')

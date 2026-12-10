@@ -438,7 +438,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import AiMicAnimation from '../AiMicAnimation.vue'
-import { apiClient } from '../../services/api.js'
+import { apiClient, getAccessToken, getHost } from '../../services/api.js'
 import { useQuizMastery } from '../../composables/useQuizMastery.js'
 import { useAuthStore } from '../../../stores/auth'
 import {
@@ -966,6 +966,227 @@ let activePlaybackSources = []
 let sessionStartTimeMs = 0
 let pausedTotalMs = 0
 let pauseStartedAtMs = 0
+let billingSessionId = ''
+let lastAckedServerSeconds = 0
+let lastHeartbeatSentAtSec = 0
+let lastLocalPersistSec = 0
+let billingSyncInFlight = false
+let liveBillingInterval = null
+let depletedCutoffTriggered = false
+const BILLING_HEARTBEAT_SEC = 15
+const BILLING_LOCAL_PERSIST_SEC = 5
+
+const createBillingSessionId = () => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `s_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
+}
+
+const getCurrentActiveDurationMs = () => {
+  if (!sessionStartTimeMs) return 0
+  const currentPause = pauseStartedAtMs ? (Date.now() - pauseStartedAtMs) : 0
+  return Math.max(0, Date.now() - sessionStartTimeMs - pausedTotalMs - currentPause)
+}
+
+const getPendingBillingStorageKey = () => `talkiz_pending_billing_${authStore.clientUid || 'anon'}`
+
+const upsertPendingLocalBilling = (sid, totalSec) => {
+  if (typeof localStorage === 'undefined' || !authStore.clientUid || !sid || !props.projectUid || totalSec <= 0) return
+  try {
+    const key = getPendingBillingStorageKey()
+    const raw = localStorage.getItem(key)
+    const parsed = raw ? JSON.parse(raw) : []
+    const list = Array.isArray(parsed) ? parsed : []
+    const idx = list.findIndex((item) => item?.sessionId === sid)
+    const nextEntry = {
+      sessionId: sid,
+      projUid: props.projectUid,
+      totalSeconds: totalSec,
+      updatedAt: Date.now(),
+    }
+    if (idx >= 0) {
+      if (Number(list[idx].totalSeconds || 0) < totalSec) {
+        list[idx] = nextEntry
+      }
+    } else {
+      list.push(nextEntry)
+    }
+    localStorage.setItem(key, JSON.stringify(list.slice(-10)))
+  } catch {}
+}
+
+const removePendingLocalBilling = (sid) => {
+  if (typeof localStorage === 'undefined' || !authStore.clientUid || !sid) return
+  try {
+    const key = getPendingBillingStorageKey()
+    const raw = localStorage.getItem(key)
+    if (!raw) return
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      localStorage.removeItem(key)
+      return
+    }
+    const filtered = parsed.filter((item) => item?.sessionId && item.sessionId !== sid)
+    if (filtered.length > 0) {
+      localStorage.setItem(key, JSON.stringify(filtered))
+    } else {
+      localStorage.removeItem(key)
+    }
+  } catch {}
+}
+
+const syncBillingTime = async ({ final = false, useBeacon = false, snapshotTotalSec = null, snapshotSessionId = null } = {}) => {
+  const sid = snapshotSessionId || billingSessionId
+  const totalSec = snapshotTotalSec !== null
+    ? Math.floor(snapshotTotalSec)
+    : Math.floor(getCurrentActiveDurationMs() / 1000)
+
+  if (!sid || !props.projectUid || totalSec <= 0) {
+    if (final && sid) removePendingLocalBilling(sid)
+    return
+  }
+
+  if (sid === billingSessionId && totalSec <= lastAckedServerSeconds) {
+    if (final) removePendingLocalBilling(sid)
+    return
+  }
+
+  if (useBeacon) {
+    upsertPendingLocalBilling(sid, totalSec)
+    if (typeof window === 'undefined') return
+    const url = `${getHost()}/project/consume-time`
+    const json = JSON.stringify({
+      proj_uid: props.projectUid,
+      session_id: sid,
+      total_seconds: totalSec,
+      access_token: getAccessToken() || '',
+    })
+    let sent = false
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        sent = navigator.sendBeacon(url, new Blob([json], { type: 'text/plain;charset=UTF-8' }))
+      }
+    } catch {
+      sent = false
+    }
+    if (!sent && typeof fetch === 'function') {
+      fetch(url, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: json,
+      }).catch(() => {})
+    }
+    return
+  }
+
+  if (billingSyncInFlight && !final) return
+  billingSyncInFlight = true
+  upsertPendingLocalBilling(sid, totalSec)
+
+  try {
+    const res = await apiClient().post('/project/consume-time', {
+      proj_uid: props.projectUid,
+      session_id: sid,
+      total_seconds: totalSec,
+    })
+    if (res.data?.success) {
+      const results = res.data.results || {}
+      if (sid === billingSessionId) {
+        const acked = Math.max(lastAckedServerSeconds, Number(results.totalBilledSeconds ?? totalSec))
+        const newlyBilled = Math.max(0, acked - lastAckedServerSeconds)
+        lastAckedServerSeconds = acked
+        authStore.applyServerBudgetSync(results.newBudget, newlyBilled)
+      } else if (results.newBudget !== undefined && results.newBudget !== null) {
+        authStore.applyServerBudgetSync(results.newBudget, 0)
+      }
+      if (props.projectConfig && results.newBudget !== undefined) {
+        props.projectConfig.client_credit_budget = results.newBudget
+      }
+      if (final) {
+        removePendingLocalBilling(sid)
+      }
+      if (results.depleted && !depletedCutoffTriggered && !final && sid === billingSessionId) {
+        depletedCutoffTriggered = true
+        devLog('⏱️ Server reported 0 credits remaining — ending voice session cleanly')
+        cleanupAndPersist()
+      }
+    }
+  } catch (e) {
+    console.warn('[GeminiLive] Failed to sync billing time:', e?.message || e)
+  } finally {
+    billingSyncInFlight = false
+  }
+}
+
+const stopLiveBillingLoop = () => {
+  if (liveBillingInterval) {
+    clearInterval(liveBillingInterval)
+    liveBillingInterval = null
+  }
+}
+
+const startLiveBillingLoop = () => {
+  stopLiveBillingLoop()
+  liveBillingInterval = setInterval(() => {
+    if (bannerState.value !== 'conversation' || isPaused.value || !sessionStartTimeMs) return
+    const totalSec = Math.floor(getCurrentActiveDurationMs() / 1000)
+    authStore.setLiveUnbilledSeconds(Math.max(0, totalSec - lastAckedServerSeconds))
+
+    if (totalSec - lastLocalPersistSec >= BILLING_LOCAL_PERSIST_SEC) {
+      lastLocalPersistSec = totalSec
+      upsertPendingLocalBilling(billingSessionId, totalSec)
+    }
+
+    if (totalSec - lastHeartbeatSentAtSec >= BILLING_HEARTBEAT_SEC) {
+      lastHeartbeatSentAtSec = totalSec
+      syncBillingTime({ final: false })
+    }
+
+    if (
+      authStore.creditBudget !== null &&
+      authStore.liveRemainingSeconds !== null &&
+      authStore.liveRemainingSeconds <= 0 &&
+      !depletedCutoffTriggered
+    ) {
+      depletedCutoffTriggered = true
+      devLog('⏱️ Remaining time reached 0m 00s — ending voice session cleanly')
+      cleanupAndPersist()
+    }
+  }, 250)
+}
+
+const flushCurrentSegmentOnReconnect = () => {
+  stopLiveBillingLoop()
+  const snapSid = billingSessionId
+  const snapSec = Math.floor(getCurrentActiveDurationMs() / 1000)
+  billingSessionId = ''
+  sessionStartTimeMs = 0
+  pausedTotalMs = 0
+  pauseStartedAtMs = 0
+  lastAckedServerSeconds = 0
+  lastHeartbeatSentAtSec = 0
+  lastLocalPersistSec = 0
+  authStore.setLiveUnbilledSeconds(0)
+  if (snapSid && snapSec >= 1) {
+    syncBillingTime({ final: true, snapshotSessionId: snapSid, snapshotTotalSec: snapSec })
+  } else if (snapSid) {
+    removePendingLocalBilling(snapSid)
+  }
+}
+
+const handlePageHide = () => {
+  if (sessionStartTimeMs && billingSessionId) {
+    syncBillingTime({ final: true, useBeacon: true })
+  }
+}
+
+const handleVisibilityChange = () => {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && sessionStartTimeMs && billingSessionId && !isPaused.value) {
+    syncBillingTime({ final: false, useBeacon: true })
+  }
+}
 let transcriptEntries = []
 let currentUserTranscript = ''
 let currentAiTranscript = ''
@@ -1069,6 +1290,7 @@ const recoverFromPoisonedSession = (questionText = '') => {
   currentAiTranscript = ''
   pendingQuizUserAnswer = ''
   bannerState.value = 'initial'
+  flushCurrentSegmentOnReconnect()
 
   const noToolFreshPrompt = isFr.value
     ? `L'utilisateur demande : "${cleanQ}". Réponds directement à voix haute et de façon concise en te basant sur la vidéo, SANS saluer à nouveau et SANS appeler d'outil.`
@@ -1098,6 +1320,7 @@ const recoverUnresponsiveSession = () => {
   currentAiTranscript = ''
   pendingQuizUserAnswer = ''
   bannerState.value = 'initial'
+  flushCurrentSegmentOnReconnect()
 
   if (quizActive.value && !quizResult.value && quizAnsweredCount.value < activeQuizTotal.value) {
     if (quizSteps.value[quizAnsweredCount.value]?.status === 'answered') {
@@ -2617,6 +2840,13 @@ const handleServerMessage = async (rawData) => {
     speakerState.value = 'listening'
     hasSessionStarted.value = true
     sessionStartTimeMs = Date.now()
+    billingSessionId = createBillingSessionId()
+    lastAckedServerSeconds = 0
+    lastHeartbeatSentAtSec = 0
+    lastLocalPersistSec = 0
+    depletedCutoffTriggered = false
+    authStore.setLiveUnbilledSeconds(0)
+    startLiveBillingLoop()
     devLog('🟢 Session READY', {
       projectUid: props.projectUid,
       voice: resolveGeminiVoice(props.voiceType),
@@ -3204,6 +3434,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         liveAiTranscript.value = ''
         pendingQuizUserAnswer = ''
         ws = null
+        flushCurrentSegmentOnReconnect()
         if (reconnectDelayMs > 0) {
           bannerState.value = 'connecting'
           if (reconnectDelayTimer) clearTimeout(reconnectDelayTimer)
@@ -3255,6 +3486,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         liveAiTranscript.value = ''
         pendingQuizUserAnswer = ''
         ws = null
+        flushCurrentSegmentOnReconnect()
         if (reconnectDelayMs > 0) {
           bannerState.value = 'connecting'
           if (reconnectDelayTimer) clearTimeout(reconnectDelayTimer)
@@ -3327,6 +3559,10 @@ const cleanupAndPersist = async () => {
     closeSocketQuietly(oldWs)
   }
 
+  stopLiveBillingLoop()
+  const finalBillingSessionId = billingSessionId
+  billingSessionId = ''
+
   const startedAtMs = sessionStartTimeMs
   if (pauseStartedAtMs) {
     pausedTotalMs += Date.now() - pauseStartedAtMs
@@ -3384,6 +3620,22 @@ const cleanupAndPersist = async () => {
   }
   pendingTurnMoments = []
 
+  const finalBillingSec = Math.floor(activeDurationMs / 1000)
+  if (finalBillingSessionId && props.projectUid && finalBillingSec >= 1) {
+    await syncBillingTime({
+      final: true,
+      snapshotSessionId: finalBillingSessionId,
+      snapshotTotalSec: finalBillingSec,
+    })
+  } else if (finalBillingSessionId) {
+    removePendingLocalBilling(finalBillingSessionId)
+  }
+  lastAckedServerSeconds = 0
+  lastHeartbeatSentAtSec = 0
+  lastLocalPersistSec = 0
+  depletedCutoffTriggered = false
+  authStore.setLiveUnbilledSeconds(0)
+
   if (!hasSavedConversation && activeDurationMs >= 2000 && props.projectUid) {
     hasSavedConversation = true
     const durationSec = Math.round(activeDurationMs / 1000)
@@ -3424,22 +3676,10 @@ const cleanupAndPersist = async () => {
         timestamp: new Date(startedAtMs).toISOString(),
         tokenUsage: normalizedTokenUsage,
         playerLang: props.projectConfig?.proj_admin_language || 'en',
+        billingMode: 'per_second',
       })
     } catch (e) {
       console.warn('[GeminiLive] Failed to save conversation:', e?.message || e)
-    }
-
-    if (props.projectUid && durationSec > 0) {
-      try {
-        const decRes = await apiClient().post('/project/decrement-budget', {
-          proj_uid: props.projectUid,
-        })
-        if (decRes.data?.success && props.projectConfig && decRes.data?.results?.newBudget !== undefined) {
-          props.projectConfig.client_credit_budget = decRes.data.results.newBudget
-        }
-      } catch (e) {
-        console.warn('[GeminiLive] Failed to decrement budget:', e?.message || e)
-      }
     }
   }
 
@@ -3591,6 +3831,7 @@ const pauseAgent = () => {
   consecutiveUnansweredAudioEnds = 0
   turnDisplayedVideoButtons = false
   pauseStartedAtMs = Date.now()
+  syncBillingTime({ final: false })
   stopScheduledAudio()
   speakerState.value = 'idle'
 }
@@ -3601,6 +3842,7 @@ const resumeAgent = ({ pauseExternalMedia = true } = {}) => {
     isPaused.value = false
     isMuted.value = false
     bannerState.value = 'initial'
+    flushCurrentSegmentOnReconnect()
     if (quizActive.value && !quizResult.value && quizAnsweredCount.value < activeQuizTotal.value) {
       const nextQ = Math.min(activeQuizTotal.value, quizAnsweredCount.value + 1)
       startSession(buildQuizResumePrompt(nextQ, false))
@@ -3678,10 +3920,23 @@ watch([bannerState, isPaused], ([state, paused]) => {
 onMounted(() => {
   triggerPulseBeat()
   pulseInterval = setInterval(triggerPulseBeat, 3000)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', handlePageHide)
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+  }
 })
 
 onBeforeUnmount(() => {
   authStore.setVoiceSessionActive(false)
+  stopLiveBillingLoop()
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pagehide', handlePageHide)
+  }
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
   if (pulseInterval) clearInterval(pulseInterval)
   if (pulseResetTimer) clearTimeout(pulseResetTimer)
   if (pendingSeekFallbackTimer) clearInterval(pendingSeekFallbackTimer)
@@ -3690,7 +3945,7 @@ onBeforeUnmount(() => {
     clearTimeout(reconnectDelayTimer)
     reconnectDelayTimer = null
   }
-  if (ws || captureStream || playbackContext) {
+  if (ws || captureStream || playbackContext || billingSessionId) {
     cleanupAndPersist()
   }
 })

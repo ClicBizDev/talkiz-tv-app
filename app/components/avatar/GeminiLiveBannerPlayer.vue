@@ -377,17 +377,41 @@
           class="conv-msg"
           :class="msg.role === 'user' ? 'conv-msg--user' : 'conv-msg--assistant'"
         >
-          <div class="conv-msg-role">{{ msg.role === 'user' ? (isFr ? 'Vous' : 'You') : 'Assistant' }}</div>
-          <div class="conv-msg-text">{{ msg.content }}</div>
+          <strong class="conv-msg-role">{{ msg.role === 'user' ? userDisplayName : 'Talkiz Assistant' }}</strong>
+          <div v-if="msg.content" class="conv-msg-text">{{ msg.content }}</div>
+          <div v-if="msg.moments && msg.moments.length > 0" class="conv-msg-moments">
+            <div v-for="(m, mIdx) in msg.moments" :key="`${msg.id}-m-${mIdx}`" class="conv-moment-row">
+              <button
+                type="button"
+                class="conv-moment-jump-btn"
+                :title="isFr ? `Voir le passage à ${m.clock}` : `Jump to ${m.clock}`"
+                @click.stop="jumpToTimestamp(m.seconds)"
+              >
+                <span class="conv-moment-clock">▶ {{ m.clock }}</span>
+                <span v-if="m.label" class="conv-moment-label">{{ m.label }}</span>
+              </button>
+              <a
+                v-if="m.url"
+                :href="m.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="conv-moment-ext-link"
+                :title="isFr ? `Ouvrir sur YouTube (${m.clock})` : `Open on YouTube (${m.clock})`"
+                @click.stop
+              >
+                ↗
+              </a>
+            </div>
+          </div>
         </div>
 
         <div v-if="liveUserTranscript" class="conv-msg conv-msg--user conv-msg--live">
-          <div class="conv-msg-role">{{ isFr ? 'Vous' : 'You' }}</div>
+          <strong class="conv-msg-role">{{ userDisplayName }}</strong>
           <div class="conv-msg-text">{{ liveUserTranscript }}</div>
         </div>
 
         <div v-if="liveAiTranscript" class="conv-msg conv-msg--assistant conv-msg--live">
-          <div class="conv-msg-role">Assistant</div>
+          <strong class="conv-msg-role">Talkiz Assistant</strong>
           <div class="conv-msg-text">{{ liveAiTranscript }}</div>
         </div>
       </div>
@@ -486,6 +510,17 @@ const isFr = computed(() => {
 
 const savedMastery = computed(() => getProjectMastery(props.projectUid, isFr.value))
 
+const userDisplayName = computed(() => {
+  const raw = String(authStore.fullName || '').trim()
+  if (raw) {
+    const firstName = raw.split(/\s+/)[0]
+    if (firstName) {
+      return firstName.charAt(0).toUpperCase() + firstName.slice(1)
+    }
+  }
+  return isFr.value ? 'Vous' : 'You'
+})
+
 const conversationMessages = ref([])
 const liveUserTranscript = ref('')
 const liveAiTranscript = ref('')
@@ -494,6 +529,47 @@ const copyFeedback = ref(false)
 const showShareMenu = ref(false)
 let copyFeedbackTimer = null
 let conversationMsgSeq = 0
+let pendingTurnMoments = []
+
+const extractYoutubeIdFromProject = () => {
+  const directId = String(props.projectConfig?.proj_youtube_video_id || '').trim()
+  if (/^[a-zA-Z0-9_-]{11}$/.test(directId)) return directId
+  const url = String(props.projectConfig?.proj_youtube_url || '').trim()
+  const match = url.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
+  return match ? match[1] : ''
+}
+
+const buildYoutubeTimestampUrl = (seconds) => {
+  const sec = Math.max(0, Math.floor(Number(seconds) || 0))
+  const vid = extractYoutubeIdFromProject()
+  if (vid) {
+    return sec > 0 ? `https://youtu.be/${vid}?t=${sec}` : `https://youtu.be/${vid}`
+  }
+  const rawUrl = String(props.projectConfig?.proj_youtube_url || '').trim()
+  if (!rawUrl) return ''
+  if (sec <= 0) return rawUrl
+  return `${rawUrl}${rawUrl.includes('?') ? '&' : '?'}t=${sec}s`
+}
+
+const queueTurnMoment = (seconds, label = '') => {
+  const sec = Math.max(0, Math.floor(Number(seconds) || 0))
+  const url = buildYoutubeTimestampUrl(sec)
+  if (!url) return
+  const cleanLabel = String(label || '')
+    .replace(/[\[(][^\]()]*\d{1,2}:\d{2}[^\]()]*[\])]/g, '')
+    .replace(/\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b/g, '')
+    .replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '')
+    .trim() || findBestLabelFromKb(sec) || ''
+  const existingIdx = pendingTurnMoments.findIndex((m) => Math.abs(m.seconds - sec) <= 12)
+  const entry = { seconds: sec, clock: formatClock(sec), label: cleanLabel, url }
+  if (existingIdx !== -1) {
+    if (cleanLabel && !pendingTurnMoments[existingIdx].label) {
+      pendingTurnMoments[existingIdx] = entry
+    }
+    return
+  }
+  pendingTurnMoments.push(entry)
+}
 
 const hasShareableConversation = computed(
   () => conversationMessages.value.length > 0 || Boolean(liveUserTranscript.value) || Boolean(liveAiTranscript.value)
@@ -525,18 +601,25 @@ const extractLeakedPipeLabels = (rawText) => {
 
 const sanitizeAiDisplayText = (rawText) => extractLeakedPipeLabels(rawText).cleanedText
 
-const appendConversationMessage = (role, content, { persist = true } = {}) => {
+const appendConversationMessage = (role, content, { persist = true, moments = null } = {}) => {
   const clean = role === 'assistant'
     ? sanitizeAiDisplayText(content)
     : String(content || '').replace(/<ctrl\d+>/gi, '').trim()
-  if (!clean) return
-  if (persist) {
+  const attachedMoments = role === 'assistant'
+    ? (Array.isArray(moments) ? moments : (pendingTurnMoments.length > 0 ? [...pendingTurnMoments] : []))
+    : []
+  if (role === 'assistant' && moments === null) {
+    pendingTurnMoments = []
+  }
+  if (!clean && attachedMoments.length === 0) return
+  if (persist && clean) {
     transcriptEntries.push({ role, content: clean })
   }
   conversationMessages.value.push({
     id: ++conversationMsgSeq,
     role,
     content: clean,
+    moments: attachedMoments,
   })
   scrollConversationToBottom()
 }
@@ -545,28 +628,46 @@ const resetConversationUI = () => {
   conversationMessages.value = []
   liveUserTranscript.value = ''
   liveAiTranscript.value = ''
+  pendingTurnMoments = []
   showShareMenu.value = false
   copyFeedback.value = false
 }
 
-const buildConversationShareText = () => {
+const escapeHtml = (str) =>
+  String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+
+const buildConversationShareText = ({ boldStyle = 'markdown' } = {}) => {
   const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || '').trim()
   const videoUrl = (props.projectConfig?.proj_youtube_url || '').trim()
+  const fmtBold = (name) => (boldStyle === 'whatsapp' ? `*${name}*` : `**${name}**`)
   const lines = []
   if (title) lines.push(`🎬 ${title}`)
   if (videoUrl) lines.push(videoUrl)
   if (lines.length > 0) lines.push('')
 
-  const userLabel = isFr.value ? 'Vous' : 'You'
+  const userLabel = userDisplayName.value
   for (const msg of conversationMessages.value) {
-    const speaker = msg.role === 'user' ? userLabel : 'Assistant'
-    lines.push(`${speaker} : ${msg.content}`)
+    const speaker = msg.role === 'user' ? userLabel : 'Talkiz Assistant'
+    if (msg.content) {
+      lines.push(`${fmtBold(speaker)} : ${msg.content}`)
+    } else if (msg.moments && msg.moments.length > 0) {
+      lines.push(`${fmtBold(speaker)} :`)
+    }
+    if (msg.moments && msg.moments.length > 0) {
+      for (const m of msg.moments) {
+        lines.push(`▶️ ${m.clock}${m.label ? ` — ${m.label}` : ''} : ${m.url}`)
+      }
+    }
   }
   if (liveUserTranscript.value.trim()) {
-    lines.push(`${userLabel} : ${liveUserTranscript.value.trim()}`)
+    lines.push(`${fmtBold(userLabel)} : ${liveUserTranscript.value.trim()}`)
   }
   if (liveAiTranscript.value.trim()) {
-    lines.push(`Assistant : ${liveAiTranscript.value.trim()}`)
+    lines.push(`${fmtBold('Talkiz Assistant')} : ${liveAiTranscript.value.trim()}`)
   }
 
   if (quizResult.value) {
@@ -583,14 +684,68 @@ const buildConversationShareText = () => {
   return lines.join('\n')
 }
 
-const copyTextToClipboard = async (text) => {
+const buildConversationShareHtml = () => {
+  const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || '').trim()
+  const videoUrl = (props.projectConfig?.proj_youtube_url || '').trim()
+  const parts = []
+  if (title) parts.push(`<p><strong>🎬 ${escapeHtml(title)}</strong></p>`)
+  if (videoUrl) parts.push(`<p><a href="${escapeHtml(videoUrl)}">${escapeHtml(videoUrl)}</a></p>`)
+
+  const userLabel = userDisplayName.value
+  for (const msg of conversationMessages.value) {
+    const speaker = msg.role === 'user' ? userLabel : 'Talkiz Assistant'
+    const textHtml = msg.content ? ` ${escapeHtml(msg.content)}` : ''
+    let block = `<p><strong>${escapeHtml(speaker)}</strong> :${textHtml}`
+    if (msg.moments && msg.moments.length > 0) {
+      for (const m of msg.moments) {
+        const desc = m.label ? ` — ${escapeHtml(m.label)}` : ''
+        block += `<br><a href="${escapeHtml(m.url)}">▶️ ${escapeHtml(m.clock)}${desc}</a>`
+      }
+    }
+    block += '</p>'
+    parts.push(block)
+  }
+  if (liveUserTranscript.value.trim()) {
+    parts.push(`<p><strong>${escapeHtml(userLabel)}</strong> : ${escapeHtml(liveUserTranscript.value.trim())}</p>`)
+  }
+  if (liveAiTranscript.value.trim()) {
+    parts.push(`<p><strong>Talkiz Assistant</strong> : ${escapeHtml(liveAiTranscript.value.trim())}</p>`)
+  }
+  if (quizResult.value) {
+    const quizLine = isFr.value
+      ? `🎯 Score Quiz : ${quizResult.value.score}% (${quizResult.value.tier?.label || ''})`
+      : `🎯 Quiz Score: ${quizResult.value.score}% (${quizResult.value.tier?.label || ''})`
+    parts.push(`<p><strong>${escapeHtml(quizLine)}</strong></p>`)
+  }
+  parts.push('<p>— Via <a href="https://talkiz.tv">Talkiz.tv</a></p>')
+  return parts.join('\n')
+}
+
+const copyTextToClipboard = async (plainText, htmlText = '') => {
+  if (
+    htmlText &&
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard?.write &&
+    typeof ClipboardItem !== 'undefined'
+  ) {
+    try {
+      const item = new ClipboardItem({
+        'text/plain': new Blob([plainText], { type: 'text/plain' }),
+        'text/html': new Blob([htmlText], { type: 'text/html' }),
+      })
+      await navigator.clipboard.write([item])
+      return
+    } catch {
+      // Fallback to writeText below
+    }
+  }
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text)
+    await navigator.clipboard.writeText(plainText)
     return
   }
   if (typeof document !== 'undefined') {
     const ta = document.createElement('textarea')
-    ta.value = text
+    ta.value = plainText
     ta.setAttribute('readonly', '')
     ta.style.position = 'fixed'
     ta.style.opacity = '0'
@@ -604,7 +759,10 @@ const copyTextToClipboard = async (text) => {
 const copyConversationText = async () => {
   if (!hasShareableConversation.value) return
   try {
-    await copyTextToClipboard(buildConversationShareText())
+    await copyTextToClipboard(
+      buildConversationShareText({ boldStyle: 'markdown' }),
+      buildConversationShareHtml()
+    )
     copyFeedback.value = true
     if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer)
     copyFeedbackTimer = setTimeout(() => {
@@ -618,7 +776,7 @@ const copyConversationText = async () => {
 
 const shareConversation = async () => {
   if (!hasShareableConversation.value) return
-  const text = buildConversationShareText()
+  const text = buildConversationShareText({ boldStyle: 'whatsapp' })
   const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || 'Talkiz.tv').trim()
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
@@ -634,7 +792,7 @@ const shareConversation = async () => {
 
 const shareViaWhatsApp = () => {
   if (typeof window === 'undefined') return
-  const url = `https://wa.me/?text=${encodeURIComponent(buildConversationShareText())}`
+  const url = `https://wa.me/?text=${encodeURIComponent(buildConversationShareText({ boldStyle: 'whatsapp' }))}`
   window.open(url, '_blank', 'noopener,noreferrer')
   showShareMenu.value = false
 }
@@ -642,7 +800,7 @@ const shareViaWhatsApp = () => {
 const shareViaTelegram = () => {
   if (typeof window === 'undefined') return
   const videoUrl = props.projectConfig?.proj_youtube_url || 'https://talkiz.tv'
-  const url = `https://t.me/share/url?url=${encodeURIComponent(videoUrl)}&text=${encodeURIComponent(buildConversationShareText())}`
+  const url = `https://t.me/share/url?url=${encodeURIComponent(videoUrl)}&text=${encodeURIComponent(buildConversationShareText({ boldStyle: 'markdown' }))}`
   window.open(url, '_blank', 'noopener,noreferrer')
   showShareMenu.value = false
 }
@@ -1824,6 +1982,7 @@ const handleToolCall = async (toolCall) => {
           timestampActions.value = []
           for (const { sec, label } of parsedItems) {
             addTimestampAction(sec, label)
+            queueTurnMoment(sec, label)
           }
           if (timestampActions.value.length > 0) {
             turnDisplayedVideoButtons = true
@@ -1841,6 +2000,7 @@ const handleToolCall = async (toolCall) => {
         const parsedSec = parseTimestampToSeconds(args.timestamp, args.seconds)
         const sec = parsedSec !== null ? parsedSec : 0
         addTimestampAction(sec, args.label || '')
+        queueTurnMoment(sec, args.label || '')
         // Defer video start until Gemini finishes speaking its current sentence
         scheduleSeekAfterSpeech(sec)
         result = { status: 'scheduled_after_speech', seconds: sec, clock: formatClock(sec) }
@@ -2601,17 +2761,14 @@ const handleServerMessage = async (rawData) => {
     }
     if (lastAiText) {
       const { cleanedText: cleanAiText, leakedLabels } = extractLeakedPipeLabels(lastAiText)
-      devLog('🤖 AI:', cleanAiText || lastAiText)
-      appendConversationMessage('assistant', cleanAiText || lastAiText)
-      currentAiTranscript = ''
-      liveAiTranscript.value = ''
-      // Always extract any spoken timestamps (or rescued pipe-separated labels) into clickable jump buttons
+      // Extract any spoken timestamps or rescued pipe-separated labels before pushing the message so links attach directly
       if (props.hasEmbeddedYoutubePlayer && !quizActive.value) {
         if (!displayedButtonsThisTurn && leakedLabels.length > 0) {
           for (const lbl of leakedLabels) {
             const matchedSec = findBestTimestampFromKb(lbl)
             if (matchedSec !== null) {
               addTimestampAction(matchedSec, lbl)
+              queueTurnMoment(matchedSec, lbl)
             }
           }
         }
@@ -2627,12 +2784,20 @@ const handleServerMessage = async (rawData) => {
           detected.length > 0 &&
           /\b(montre|montrer|regarde|regarder|voir|lance|lancer|mets|mettre|aller|show|watch|play|jump|go to)\b/i.test(lastUserText)
         ) {
+          queueTurnMoment(detected[0])
           scheduleSeekAfterSpeech(detected[0])
         }
       }
+      devLog('🤖 AI:', cleanAiText || lastAiText)
+      appendConversationMessage('assistant', cleanAiText || lastAiText)
+      currentAiTranscript = ''
+      liveAiTranscript.value = ''
     } else {
       currentAiTranscript = ''
       liveAiTranscript.value = ''
+      if (pendingTurnMoments.length > 0) {
+        appendConversationMessage('assistant', '', { persist: false })
+      }
     }
     if (pendingEndConversation) {
       turnCompletedForPendingEnd = true
@@ -2669,6 +2834,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   transcriptEntries = []
   liveUserTranscript.value = ''
   liveAiTranscript.value = ''
+  pendingTurnMoments = []
   usageTotals.input_text_tokens = 0
   usageTotals.input_audio_tokens = 0
   usageTotals.output_text_tokens = 0
@@ -3047,6 +3213,7 @@ const cleanupAndPersist = async () => {
     appendConversationMessage('assistant', flushedAi)
     currentAiTranscript = ''
   }
+  pendingTurnMoments = []
 
   if (!hasSavedConversation && activeDurationMs >= 2000 && props.projectUid) {
     hasSavedConversation = true
@@ -3981,11 +4148,11 @@ defineExpose({
 }
 
 .conv-msg-role {
-  font-size: 0.65rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #64748b;
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #334155;
   margin-bottom: 2px;
 }
 
@@ -3995,6 +4162,75 @@ defineExpose({
 
 .conv-msg-text {
   white-space: pre-wrap;
+}
+
+.conv-msg-moments {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.conv-moment-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.conv-moment-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 0.73rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.conv-moment-jump-btn:hover {
+  background: #dbeafe;
+}
+
+.conv-moment-clock {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.conv-moment-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conv-moment-ext-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.conv-moment-ext-link:hover {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
 }
 
 @media (max-width: 1023px) {

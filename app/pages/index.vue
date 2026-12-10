@@ -4,7 +4,7 @@
     <div
       v-if="!initializingAuth && isTvConnected && !videosStore.activeVideo"
       class="w-100 d-flex flex-wrap align-center justify-space-between ga-2 px-4 py-2 mb-4 rounded-xl"
-      style="max-width: 1180px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;"
+      style="max-width: 1180px; background: var(--tk-tv-banner-bg); border: 1px solid var(--tk-tv-banner-border); color: var(--tk-tv-banner-text);"
     >
       <div class="d-flex align-center ga-2 text-body-2 font-weight-medium">
         <v-icon size="18" color="primary">mdi-cast-connected</v-icon>
@@ -77,8 +77,8 @@
         class="d-flex flex-column align-center text-center mt-6 w-100"
         style="max-width: 520px;"
       >
-        <v-card class="pa-5 pa-sm-8 w-100 rounded-xl d-flex flex-column align-center" elevation="1" style="border: 1px solid #e2e8f0; background: #ffffff;">
-          <div class="text-h6 font-weight-bold mb-5" style="letter-spacing: 0.04em; color: #0f172a;">
+        <v-card class="pa-5 pa-sm-8 w-100 rounded-xl d-flex flex-column align-center" elevation="1" style="border: 1px solid var(--tk-border); background: var(--tk-bg-surface);">
+          <div class="text-h6 font-weight-bold mb-5" style="letter-spacing: 0.04em; color: var(--tk-text-primary);">
             {{ t('home.processingTitle') }}
           </div>
 
@@ -92,22 +92,22 @@
 
           <div
             class="px-3 py-2 rounded-pill d-inline-flex align-center mb-4"
-            style="background: #f4f6f9; border: 1px solid #e3e8ef; max-width: 100%;"
+            style="background: var(--tk-bg-elevated); border: 1px solid var(--tk-border); max-width: 100%;"
           >
             <v-icon size="18" color="#ff0000" class="mr-2 flex-shrink-0">mdi-youtube</v-icon>
-            <span class="text-caption font-weight-medium text-truncate" style="color: #334155; max-width: 70vw;">
+            <span class="text-caption font-weight-medium text-truncate" style="color: var(--tk-text-secondary); max-width: 70vw;">
               {{ processingUrl }}
             </span>
           </div>
 
-          <div class="text-body-2 font-weight-medium" style="color: #334155;">
+          <div class="text-body-2 font-weight-medium" style="color: var(--tk-text-secondary);">
             {{ processingPhase }}
-            <span v-if="elapsedSec > 0" style="color: #94a3b8; font-weight: 400;">
+            <span v-if="elapsedSec > 0" style="color: var(--tk-text-placeholder); font-weight: 400;">
               — {{ formatElapsed(elapsedSec) }}
             </span>
           </div>
 
-          <div v-if="processingSubDetail" class="text-caption mt-2" style="color: #64748b; max-width: 440px;">
+          <div v-if="processingSubDetail" class="text-caption mt-2" style="color: var(--tk-text-subtle); max-width: 440px;">
             {{ processingSubDetail }}
           </div>
 
@@ -149,7 +149,7 @@
                 <div class="d-flex align-center justify-space-between mb-3 px-1">
                   <div class="d-flex align-center ga-2">
                     <v-icon size="18" color="primary">mdi-playlist-play</v-icon>
-                    <span class="text-subtitle-2 font-weight-bold" style="color: #0f172a;">
+                    <span class="text-subtitle-2 font-weight-bold" style="color: var(--tk-text-primary);">
                       {{ t('nav.myVideos') }}
                     </span>
                     <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
@@ -227,7 +227,7 @@
 
             <template v-if="recentVideos.length > 0" #suggestions>
               <div class="player-suggestions-section mt-2 mb-6">
-                <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2 mb-3 px-1" style="color: #0f172a;">
+                <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2 mb-3 px-1" style="color: var(--tk-text-primary);">
                   <v-icon size="20" color="primary">mdi-compass-outline</v-icon>
                   <span>{{ t('home.suggestionsTitle') }}</span>
                 </h2>
@@ -265,7 +265,7 @@
             <div class="d-flex align-center justify-space-between mb-3 px-1">
               <div class="d-flex align-center ga-2">
                 <v-icon size="18" color="primary">mdi-playlist-play</v-icon>
-                <span class="text-subtitle-2 font-weight-bold" style="color: #0f172a;">
+                <span class="text-subtitle-2 font-weight-bold" style="color: var(--tk-text-primary);">
                   {{ t('nav.myVideos') }}
                 </span>
                 <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
@@ -344,7 +344,7 @@
         <div class="home-col-main">
           <div v-if="recentVideos.length > 0" class="mb-8">
             <div class="d-flex align-center justify-space-between mb-3 px-1">
-              <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2" style="color: #0f172a;">
+              <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2" style="color: var(--tk-text-primary);">
                 <v-icon size="20" color="primary">mdi-compass-outline</v-icon>
                 <span>{{ t('home.suggestionsTitle') }}</span>
               </h2>
@@ -391,7 +391,7 @@
           </div>
 
           <div v-else class="d-flex flex-column align-center text-center my-8 px-3">
-            <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: #0f172a;">
+            <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: var(--tk-text-primary);">
               {{ t('home.welcomeTitle') }}
             </h1>
             <p class="text-body-2 text-grey-darken-2 mb-0" style="max-width: 520px; line-height: 1.55;">
@@ -405,7 +405,7 @@
       <!-- Empty account (0 videos): centered welcome prompt + community suggestions -->
       <div v-else class="w-100" style="max-width: 1180px;">
         <div class="d-flex flex-column align-center text-center my-6 px-3">
-          <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: #0f172a;">
+          <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: var(--tk-text-primary);">
             {{ t('home.welcomeTitle') }}
           </h1>
           <p class="text-body-2 text-grey-darken-2 mb-0" style="max-width: 520px; line-height: 1.55;">
@@ -416,7 +416,7 @@
 
         <div v-if="recentVideos.length > 0" class="mb-8">
           <div class="d-flex align-center justify-space-between mb-3 px-1">
-            <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2" style="color: #0f172a;">
+            <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2" style="color: var(--tk-text-primary);">
               <v-icon size="20" color="primary">mdi-compass-outline</v-icon>
               <span>{{ t('home.suggestionsTitle') }}</span>
             </h2>
@@ -1171,16 +1171,16 @@ onUnmounted(() => {
 }
 
 .recent-video-card {
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-bg-surface);
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .recent-video-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1) !important;
-  border-color: #cbd5e1;
+  box-shadow: var(--tk-shadow-lg) !important;
+  border-color: var(--tk-border-strong);
 }
 
 .recent-thumb-wrapper {
@@ -1224,7 +1224,7 @@ onUnmounted(() => {
 .recent-video-title {
   font-size: 0.88rem;
   line-height: 1.35;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -1272,9 +1272,9 @@ onUnmounted(() => {
 }
 
 .my-videos-sidebar {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  background: var(--tk-bg-surface-soft);
+  border: 1px solid var(--tk-border);
+  box-shadow: var(--tk-shadow-sm);
   min-height: 100%;
 }
 
@@ -1282,26 +1282,26 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  background: var(--tk-bg-elevated);
+  border: 1px solid var(--tk-border-strong);
   border-radius: 10px;
   padding: 6px 10px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .my-videos-search-wrap:focus-within {
-  background: #ffffff;
+  background: var(--tk-bg-surface);
   border-color: #2196F3;
   box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.12);
 }
 
 .my-videos-search-wrap--home {
   max-width: 340px;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--tk-bg-surface-soft);
 }
 
 .my-videos-search-icon {
-  color: #64748b;
+  color: var(--tk-text-subtle);
   flex-shrink: 0;
 }
 
@@ -1311,18 +1311,18 @@ onUnmounted(() => {
   outline: none;
   background: transparent;
   font-size: 0.82rem;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   min-width: 0;
 }
 
 .my-videos-search-input::placeholder {
-  color: #94a3b8;
+  color: var(--tk-text-placeholder);
 }
 
 .my-videos-search-clear {
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--tk-text-subtle);
   font-size: 0.78rem;
   line-height: 1;
   cursor: pointer;
@@ -1330,7 +1330,7 @@ onUnmounted(() => {
 }
 
 .my-videos-search-clear:hover {
-  color: #0f172a;
+  color: var(--tk-text-primary);
 }
 
 .my-videos-list {
@@ -1346,18 +1346,18 @@ onUnmounted(() => {
   padding: 6px;
   border-radius: 10px;
   border: 1.5px solid transparent;
-  background: #f8fafc;
+  background: var(--tk-bg-elevated);
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
 .sidebar-video-item:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--tk-bg-accent-soft);
+  border-color: var(--tk-border-accent);
 }
 
 .sidebar-video-item--active {
-  background: #eff6ff;
+  background: var(--tk-bg-accent-soft);
   border-color: #2196F3;
 }
 
@@ -1422,7 +1422,7 @@ onUnmounted(() => {
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.3;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;

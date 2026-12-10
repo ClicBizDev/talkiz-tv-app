@@ -12,7 +12,7 @@
         class="link-preview-card overflow-hidden w-100"
         variant="elevated"
         :style="{
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--tk-border)',
           borderRadius: project.proj_link_border_radius || '14px'
         }"
       >
@@ -141,8 +141,8 @@
           </div>
         </div>
 
-        <v-card-text class="pa-3 pa-sm-4 d-flex align-center justify-space-between ga-2" style="background: #ffffff;">
-          <div class="text-subtitle-1 font-weight-bold text-black d-flex align-center" style="line-height: 1.3; min-width: 0;">
+        <v-card-text class="pa-3 pa-sm-4 d-flex align-center justify-space-between ga-2" style="background: var(--tk-bg-surface);">
+          <div class="text-subtitle-1 font-weight-bold d-flex align-center" style="line-height: 1.3; min-width: 0; color: var(--tk-text-primary);">
             <v-icon size="20" color="primary" class="mr-2 flex-shrink-0">mdi-play-circle-outline</v-icon>
             <span style="display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
               {{ videoTitle || 'YouTube Video' }}
@@ -195,8 +195,8 @@
         variant="outlined"
         class="pa-4 pa-sm-5 text-center w-100"
         :style="{
-          borderColor: '#fecaca',
-          background: '#fef2f2',
+          borderColor: 'var(--tk-danger-border)',
+          background: 'var(--tk-danger-bg)',
           borderRadius: project.proj_link_border_radius || '14px'
         }"
       >
@@ -262,9 +262,9 @@
         <!-- AI Act Transparency Notice (permanently visible at the bottom of the agent column) -->
         <div
           class="d-flex align-start ga-2 mt-2 px-1 text-left w-100 flex-shrink-0"
-          style="font-size: 11.5px; color: #475569; line-height: 1.4;"
+          style="font-size: 11.5px; color: var(--tk-text-subtle); line-height: 1.4;"
         >
-          <v-icon size="15" color="#475569" class="mt-0 flex-shrink-0" style="margin-top: 2px;">mdi-information-outline</v-icon>
+          <v-icon size="15" :color="isDark ? '#94a3b8' : '#475569'" class="mt-0 flex-shrink-0" style="margin-top: 2px;">mdi-information-outline</v-icon>
           <span>
             {{ t('player.aiActNotice') }}
           </span>
@@ -281,7 +281,7 @@
     <v-dialog v-model="showMicConsentDialog" max-width="440" width="calc(100% - 24px)" persistent>
       <v-card rounded="xl" class="pa-3">
         <v-card-title class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold pb-1">
-          <v-avatar size="34" color="#eff6ff">
+          <v-avatar size="34" :color="isDark ? 'rgba(33, 150, 243, 0.18)' : '#eff6ff'">
             <v-icon size="20" color="#2196F3">mdi-microphone-outline</v-icon>
           </v-avatar>
           <span>{{ t('player.micConsent.title') }}</span>
@@ -334,6 +334,7 @@ import LiveBannerPlayer from '../avatar/LiveBannerPlayer.vue'
 import GeminiLiveBannerPlayer from '../avatar/GeminiLiveBannerPlayer.vue'
 import videoService from '../../services/video.service.js'
 import { useTvRemote } from '../../composables/useTvRemote.js'
+import { useThemeMode } from '../../composables/useThemeMode.js'
 import { useAuthStore } from '../../../stores/auth'
 
 const props = defineProps({
@@ -355,6 +356,7 @@ const emit = defineEmits(['conversation-ended', 'auto-started', 'close-video'])
 const { t } = useI18n()
 const supabase = useSupabaseClient()
 const authStore = useAuthStore()
+const { isDark } = useThemeMode()
 
 const {
   tvRoomCode,

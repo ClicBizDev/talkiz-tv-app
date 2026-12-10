@@ -11,7 +11,7 @@ export default {
   },
 
   meta: {
-    homeTitle: 'Talkiz.tv — Apprenez en dialoguant avec vos vidéos YouTube',
+    homeTitle: 'Talkiz.TV — Apprenez en dialoguant avec vos vidéos YouTube',
   },
 
   nav: {
@@ -24,6 +24,8 @@ export default {
     signInShort: 'Connexion',
     tvModeTooltip: 'Mode TV / Second Écran (/tv)',
     tvConnectedTooltip: 'Connecté à la TV ({{code}})',
+    toggleDarkMode: 'Activer le mode sombre',
+    toggleLightMode: 'Activer le mode clair',
   },
 
   tvBanner: {
@@ -102,7 +104,7 @@ export default {
       titleStart: 'Ne regardez plus seulement vos vidéos. ',
       titleHighlight: 'Apprenez en dialoguant avec elles.',
       subtitle:
-        'Collez n’importe quel cours, conférence ou documentaire YouTube : Talkiz.tv en fait un tuteur vocal interactif qui répond à vos questions, vous renvoie au bon passage et teste votre maîtrise.',
+        'Collez n’importe quel cours, conférence ou documentaire YouTube : Talkiz.TV en fait un tuteur vocal interactif qui répond à vos questions, vous renvoie au bon passage et teste votre maîtrise.',
       ctaStart: 'Commencer gratuitement',
       reassurance: '10 minutes offertes • Sans carte bancaire • Compatible toutes langues',
       exploreLink: 'Ou essayez une vidéo déjà analysée ci-dessous',
@@ -124,7 +126,7 @@ export default {
       eyebrow: 'LA BOUCLE D’APPRENTISSAGE',
       title: 'Une nouvelle façon d’apprendre, pensée pour le futur',
       subtitle:
-        'YouTube est déjà la plus grande université du monde. Talkiz.tv donne un professeur particulier patient à chaque vidéo.',
+        'YouTube est déjà la plus grande université du monde. Talkiz.TV donne un professeur particulier patient à chaque vidéo.',
       s1Title: '1. Regardez sans limite',
       s1Desc:
         'L’IA multimodale analyse la voix et ce qui s’affiche à l’écran (slides, schémas, formules), même sur des cours de 2 heures et plus.',
@@ -148,7 +150,7 @@ export default {
         'Subir les cours en langue étrangère sans pouvoir demander d’exemple',
         'Aucun retour pour savoir si vous avez vraiment compris le sujet',
       ],
-      activeTitle: 'Talkiz.tv (Apprentissage Actif)',
+      activeTitle: 'Talkiz.TV (Apprentissage Actif)',
       activeItems: [
         'Pause = question vocale immédiate synchronisée avec la vidéo',
         'Boutons cliquables vers les explications exactes, sans les intros',
@@ -160,7 +162,7 @@ export default {
       badge: 'MODE TV • /tv',
       title: 'La vidéo sur grand écran. Votre tuteur vocal dans la main.',
       description:
-        'Ouvrez talkiz.tv/tv sur votre TV connectée, ordinateur de salon ou vidéoprojecteur de classe et associez votre mobile en 3 secondes. Profitez du plein écran cinéma tout en gardant la voix, la télécommande et le quiz sur téléphone.',
+        'Ouvrez Talkiz.TV/tv sur votre TV connectée, ordinateur de salon ou vidéoprojecteur de classe et associez votre mobile en 3 secondes. Profitez du plein écran cinéma tout en gardant la voix, la télécommande et le quiz sur téléphone.',
       bullet1: 'Association instantanée par QR code ou code à 4 caractères',
       bullet2: 'Pilotage vocal synchronisé et contrôle ±10s depuis votre mobile',
       bullet3: 'Idéal pour les documentaires en famille, révisions et salles de classe',
@@ -301,6 +303,10 @@ export default {
       depleted: 'Crédits épuisés',
     },
     settings: {
+      themeLabel: 'Apparence',
+      themeLight: 'Clair',
+      themeDark: 'Sombre',
+      themeSystem: 'Système',
       voiceLabel: 'Voix de l’assistant',
       voiceMale: 'Homme',
       voiceFemale: 'Femme',
@@ -366,7 +372,7 @@ export default {
   billing: {
     backToVideos: 'Retour à mes vidéos',
     currentBalance: 'Solde actuel : {{credits}} crédits (min)',
-    title: 'Rechargez vos crédits Talkiz Video',
+    title: 'Rechargez vos crédits Talkiz.TV',
     subtitleStrong: '1 crédit = 1 minute',
     subtitleAfter: ' de conversation vocale avec vos vidéos YouTube. Paiement sécurisé via Stripe.',
     popular: 'Le plus populaire',

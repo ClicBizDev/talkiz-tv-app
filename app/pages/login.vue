@@ -4,8 +4,8 @@
       <!-- Brand badge -->
       <div class="d-flex align-center justify-center ga-2 mb-5">
         <img
-          src="/logo-talkiz-tv.svg?v=1"
-          alt="Talkiz.tv"
+          src="/logo-talkiz-tv.svg?v=2"
+          alt="Talkiz.TV"
           width="181"
           height="46"
           style="height: 46px; width: auto; display: block;"

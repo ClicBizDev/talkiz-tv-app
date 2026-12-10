@@ -4,7 +4,7 @@
     <v-app-bar
       :elevation="0"
       height="64"
-      style="background: rgba(255, 255, 255, 0.98) !important; backdrop-filter: blur(12px); border-bottom: 1px solid #e2e8f0;"
+      style="background: var(--tk-bg-header) !important; backdrop-filter: blur(12px); border-bottom: 1px solid var(--tk-border);"
     >
       <div class="header-inner d-flex justify-space-between align-center w-100 h-100 px-4 px-sm-6 ga-2 ga-md-4">
         <!-- Left: Brand Logo -->
@@ -16,7 +16,7 @@
           >
             <img
               src="/logo-talkiz-tv-icon.svg?v=1"
-              alt="Talkiz.tv"
+              alt="Talkiz.TV"
               width="40"
               height="40"
               class="brand-icon flex-shrink-0"
@@ -25,7 +25,7 @@
               class="brand-wordmark"
               :class="{ 'd-none d-sm-inline': authStore.isAuthenticated }"
             >
-              Talkiz<span class="brand-tld">.tv</span>
+              Talkiz<span class="brand-tld">.TV</span>
             </span>
             <span class="brand-beta-badge">beta</span>
           </NuxtLink>
@@ -69,8 +69,24 @@
           </v-btn>
         </div>
 
-        <!-- Right: Sign in with Google (when logged out) -->
-        <div v-if="!authStore.isAuthenticated" class="d-flex align-center flex-shrink-0">
+        <!-- Right: Theme toggle + Sign in with Google (when logged out) -->
+        <div v-if="!authStore.isAuthenticated" class="d-flex align-center ga-1 ga-sm-2 flex-shrink-0">
+          <v-tooltip :text="isDark ? t('nav.toggleLightMode') : t('nav.toggleDarkMode')" location="bottom">
+            <template #activator="{ props: tooltipProps }">
+              <v-btn
+                v-bind="tooltipProps"
+                icon
+                size="small"
+                variant="text"
+                :color="isDark ? 'amber-lighten-2' : 'grey-darken-2'"
+                :aria-label="isDark ? t('nav.toggleLightMode') : t('nav.toggleDarkMode')"
+                @click="toggleDarkMode"
+              >
+                <v-icon size="20">{{ isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night' }}</v-icon>
+              </v-btn>
+            </template>
+          </v-tooltip>
+
           <button
             type="button"
             class="header-google-btn"
@@ -156,6 +172,23 @@
             </v-btn>
           </div>
 
+          <!-- Theme toggle (Light / Dark) -->
+          <v-tooltip :text="isDark ? t('nav.toggleLightMode') : t('nav.toggleDarkMode')" location="bottom">
+            <template #activator="{ props: tooltipProps }">
+              <v-btn
+                v-bind="tooltipProps"
+                icon
+                size="small"
+                variant="text"
+                :color="isDark ? 'amber-lighten-2' : 'grey-darken-2'"
+                :aria-label="isDark ? t('nav.toggleLightMode') : t('nav.toggleDarkMode')"
+                @click="toggleDarkMode"
+              >
+                <v-icon size="20">{{ isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night' }}</v-icon>
+              </v-btn>
+            </template>
+          </v-tooltip>
+
           <!-- Account Icon -->
           <v-btn
             icon
@@ -190,7 +223,7 @@
     <v-dialog v-model="showTvDialog" max-width="440" width="calc(100% - 24px)">
       <v-card rounded="xl" class="pa-4">
         <v-card-title class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold px-1 pb-2">
-          <v-avatar size="34" color="#eff6ff">
+          <v-avatar size="34" :color="isDark ? 'rgba(33, 150, 243, 0.18)' : '#eff6ff'">
             <v-icon size="20" color="#2196F3">mdi-television</v-icon>
           </v-avatar>
           <span>{{ t('tvDialog.title') }}</span>
@@ -270,7 +303,7 @@
       </v-card>
     </v-dialog>
 
-    <v-main class="d-flex flex-column" style="background: #DCEBFE; min-height: 100vh;">
+    <v-main class="d-flex flex-column" style="background: var(--tk-bg-app); min-height: 100vh;">
       <!-- Mobile / Small Tablet URL Bar attached directly under the white header (< 960px / md) -->
       <div
         v-if="authStore.isAuthenticated || route.path !== '/'"
@@ -316,7 +349,7 @@
         <slot />
       </div>
 
-      <!-- Legal Footer (solid #ffffff background required for YouTube branding compliance) -->
+      <!-- Legal Footer -->
       <footer class="legal-footer px-4 pt-1 pb-2 text-center">
         <div class="d-flex justify-center">
           <a
@@ -327,7 +360,7 @@
             aria-label="Developed with YouTube"
           >
             <img
-              src="/images/youtube/developed-with-youtube-sentence-case-dark.png"
+              :src="isDark ? '/images/youtube/developed-with-youtube-sentence-case-light.png' : '/images/youtube/developed-with-youtube-sentence-case-dark.png'"
               alt="Developed with YouTube"
               width="230"
               height="82"
@@ -335,7 +368,7 @@
             />
           </a>
         </div>
-        <div class="d-flex flex-wrap justify-center align-center ga-2 text-caption" style="color: #64748b;">
+        <div class="d-flex flex-wrap justify-center align-center ga-2 text-caption" style="color: var(--tk-text-subtle);">
           <span>
             {{ t('footer.copyright') }}
             <a href="https://talkiz.com" target="_blank" rel="noopener noreferrer" class="legal-link">Talkiz</a>
@@ -376,6 +409,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useTheme } from 'vuetify'
 import { useAuthStore } from '../../stores/auth'
 import { useVideosStore } from '../../stores/videos'
 import { setAccessToken } from '../services/api.js'
@@ -383,6 +417,7 @@ import videoService from '../services/video.service.js'
 import AccountDialog from '../components/video/AccountDialog.vue'
 import BillingDialog from '../components/video/BillingDialog.vue'
 import { useTvRemote } from '../composables/useTvRemote.js'
+import { useThemeMode } from '../composables/useThemeMode.js'
 
 const PENDING_URL_KEY = 'talkiz_pending_youtube_url'
 
@@ -390,8 +425,22 @@ const supabase = useSupabaseClient()
 const route = useRoute()
 const authStore = useAuthStore()
 const videosStore = useVideosStore()
+const vuetifyTheme = useTheme()
+const { effectiveTheme, isDark, toggleDarkMode } = useThemeMode()
 const { startGoogleSignIn } = useGoogleDirectAuth()
 const { t, locale, setLocale } = useI18n()
+
+watch(
+  effectiveTheme,
+  (themeName) => {
+    if (typeof vuetifyTheme.change === 'function') {
+      vuetifyTheme.change(themeName)
+    } else {
+      vuetifyTheme.global.name.value = themeName
+    }
+  },
+  { immediate: true }
+)
 const {
   tvRoomCode,
   isTvConnected,
@@ -413,7 +462,9 @@ watch(() => authStore.avatarUrl, () => {
   avatarLoadError.value = false
 })
 const tvPageUrlDisplay = computed(() =>
-  typeof window !== 'undefined' ? `${window.location.host}/tv` : 'talkiz.tv/tv'
+  typeof window !== 'undefined'
+    ? `${(window.location.host || 'Talkiz.TV').replace(/^talkiz\.tv$/i, 'Talkiz.TV')}/tv`
+    : 'Talkiz.TV/tv'
 )
 
 watch(showTvDialog, (open) => {
@@ -473,10 +524,10 @@ const creditIconColor = computed(() => {
 
 const creditTextColor = computed(() => {
   const sec = authStore.liveRemainingSeconds
-  if (sec === null) return '#0f172a'
+  if (sec === null) return 'var(--tk-text-primary)'
   if (sec <= 0) return '#dc2626'
   if (sec < 300) return '#ea580c'
-  return '#0f172a'
+  return 'var(--tk-text-primary)'
 })
 
 const refreshCredits = () => {
@@ -548,9 +599,9 @@ onUnmounted(() => {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #1d4ed8;
-  background: #dbeafe;
-  border: 1px solid #bfdbfe;
+  color: var(--tk-text-accent);
+  background: var(--tk-bg-accent-soft);
+  border: 1px solid var(--tk-border-accent);
   border-radius: 6px;
   padding: 2px 6px;
   line-height: 1.3;
@@ -575,16 +626,16 @@ onUnmounted(() => {
 }
 
 .mobile-url-subbar {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--tk-bg-surface);
+  border-bottom: 1px solid var(--tk-border);
   position: sticky;
   top: 64px;
   z-index: 10;
 }
 
 .header-yt-pill {
-  background: #f8fafc;
-  border: 1.5px solid #cbd5e1;
+  background: var(--tk-bg-elevated);
+  border: 1.5px solid var(--tk-border-strong);
   border-radius: 12px;
   height: 38px;
   padding: 0 12px;
@@ -593,7 +644,7 @@ onUnmounted(() => {
 }
 
 .header-yt-pill:focus-within {
-  background: #ffffff;
+  background: var(--tk-bg-surface);
   border-color: #2196F3;
   box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.14);
 }
@@ -603,19 +654,19 @@ onUnmounted(() => {
   border: none;
   outline: none;
   font-size: 0.9rem;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   background: transparent;
   min-width: 0;
 }
 
 .header-yt-input::placeholder {
-  color: #94a3b8;
+  color: var(--tk-text-placeholder);
 }
 
 .header-yt-clear {
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--tk-text-subtle);
   font-size: 14px;
   cursor: pointer;
   padding: 3px 5px;
@@ -624,13 +675,13 @@ onUnmounted(() => {
 }
 
 .header-yt-clear:hover {
-  color: #0f172a;
-  background: #e2e8f0;
+  color: var(--tk-text-primary);
+  background: var(--tk-border);
 }
 
 .legal-footer {
-  border-top: 1px solid #e2e8f0;
-  background-color: #ffffff;
+  border-top: 1px solid var(--tk-border);
+  background-color: var(--tk-bg-surface);
   padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
@@ -638,7 +689,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: #ffffff;
+  background-color: transparent;
   text-decoration: none;
   transition: opacity 0.15s ease;
 }
@@ -655,7 +706,7 @@ onUnmounted(() => {
 }
 
 .legal-link {
-  color: #64748b;
+  color: var(--tk-text-subtle);
   text-decoration: none;
   transition: color 0.15s ease;
 }
@@ -671,7 +722,7 @@ onUnmounted(() => {
   padding: 0 2px;
   font-size: inherit;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--tk-text-placeholder);
   cursor: pointer;
 }
 
@@ -688,9 +739,9 @@ onUnmounted(() => {
   height: 36px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #0f172a;
+  border: 1px solid var(--tk-border-strong);
+  background: var(--tk-bg-surface);
+  color: var(--tk-text-primary);
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -703,9 +754,9 @@ onUnmounted(() => {
 }
 
 .header-google-btn:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #94a3b8;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  background: var(--tk-bg-elevated);
+  border-color: var(--tk-text-placeholder);
+  box-shadow: var(--tk-shadow-sm);
 }
 
 .header-google-btn:disabled {
@@ -756,13 +807,13 @@ onUnmounted(() => {
 }
 
 .credits-pill {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--tk-bg-muted);
+  border: 1px solid var(--tk-border);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
 }
 
 .credits-pill--active {
-  background: #eff6ff;
+  background: var(--tk-bg-accent-soft);
   border-color: #60a5fa;
   box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.14);
 }

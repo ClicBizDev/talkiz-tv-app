@@ -19,7 +19,7 @@
 
     <!-- Header -->
     <div class="text-center mb-5 mb-sm-6 w-100 px-1" style="max-width: 640px;">
-      <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: #0f172a;">
+      <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: var(--tk-text-primary);">
         {{ t('billing.title') }}
       </h1>
       <p class="text-body-2 text-sm-body-1 text-grey-darken-2 mb-4">
@@ -52,9 +52,9 @@
           class="pa-5 pa-sm-6 h-100 d-flex flex-column rounded-xl"
           :elevation="plan.popular ? 6 : 1"
           :style="{
-            border: plan.popular ? '2px solid #2196F3' : '1px solid #e2e8f0',
+            border: plan.popular ? '2px solid #2196F3' : '1px solid var(--tk-border)',
             position: 'relative',
-            background: '#ffffff'
+            background: 'var(--tk-bg-surface)'
           }"
         >
           <v-chip
@@ -67,7 +67,7 @@
             {{ t('billing.popular') }}
           </v-chip>
 
-          <div class="text-h6 font-weight-bold mb-1" style="color: #0f172a;">
+          <div class="text-h6 font-weight-bold mb-1" style="color: var(--tk-text-primary);">
             {{ plan.name }}
           </div>
           <div class="text-caption text-grey-darken-1 mb-4">
@@ -75,7 +75,7 @@
           </div>
 
           <div class="d-flex align-baseline mb-1 flex-wrap">
-            <span class="text-h3 font-weight-bold" style="color: #0f172a;">{{ plan.price }}</span>
+            <span class="text-h3 font-weight-bold" style="color: var(--tk-text-primary);">{{ plan.price }}</span>
             <span class="text-caption text-grey-darken-1 ml-2">{{ plan.billingPeriod }}</span>
           </div>
 
@@ -94,7 +94,7 @@
 
           <v-btn
             block
-            :color="plan.comingSoon ? 'grey-lighten-2' : (plan.popular ? 'primary' : '#0f172a')"
+            :color="plan.comingSoon ? (isDark ? 'grey-darken-3' : 'grey-lighten-2') : (plan.popular ? 'primary' : (isDark ? '#2563eb' : '#0f172a'))"
             variant="flat"
             :class="plan.comingSoon ? 'text-grey-darken-2 font-weight-bold text-none' : 'text-white font-weight-bold text-none'"
             height="44"
@@ -121,6 +121,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useAuthStore } from '../../stores/auth'
+import { useThemeMode } from '../composables/useThemeMode.js'
 
 definePageMeta({
   middleware: 'auth',
@@ -128,6 +129,7 @@ definePageMeta({
 
 const config = useRuntimeConfig()
 const authStore = useAuthStore()
+const { isDark } = useThemeMode()
 const { t } = useI18n()
 const stripeNotice = ref('')
 
@@ -230,9 +232,9 @@ const startStripeCheckout = (plan) => {
   max-width: 100%;
   white-space: normal;
   line-height: 1.45;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #334155;
+  background: var(--tk-bg-surface);
+  border: 1px solid var(--tk-border-strong);
+  color: var(--tk-text-secondary);
   box-sizing: border-box;
 }
 </style>

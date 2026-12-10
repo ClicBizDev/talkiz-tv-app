@@ -18,6 +18,9 @@ export function getMasteryTier(scorePercent, isFr = true) {
       color: '#0f766e',
       bg: '#f0fdfa',
       border: '#99f6e4',
+      darkColor: '#2dd4bf',
+      darkBg: 'rgba(20, 184, 166, 0.14)',
+      darkBorder: 'rgba(45, 212, 191, 0.35)',
       pillBg: 'rgba(13, 148, 136, 0.92)',
     }
   }
@@ -33,6 +36,9 @@ export function getMasteryTier(scorePercent, isFr = true) {
       color: '#15803d',
       bg: '#f0fdf4',
       border: '#bbf7d0',
+      darkColor: '#4ade80',
+      darkBg: 'rgba(34, 197, 94, 0.14)',
+      darkBorder: 'rgba(74, 222, 128, 0.35)',
       pillBg: 'rgba(22, 163, 74, 0.92)',
     }
   }
@@ -48,6 +54,9 @@ export function getMasteryTier(scorePercent, isFr = true) {
       color: '#b45309',
       bg: '#fffbeb',
       border: '#fde68a',
+      darkColor: '#fbbf24',
+      darkBg: 'rgba(245, 158, 11, 0.14)',
+      darkBorder: 'rgba(251, 191, 36, 0.35)',
       pillBg: 'rgba(217, 119, 6, 0.92)',
     }
   }
@@ -62,6 +71,9 @@ export function getMasteryTier(scorePercent, isFr = true) {
     color: '#dc2626',
     bg: '#fff1f2',
     border: '#fecdd3',
+    darkColor: '#f87171',
+    darkBg: 'rgba(239, 68, 68, 0.14)',
+    darkBorder: 'rgba(248, 113, 113, 0.35)',
     pillBg: 'rgba(220, 38, 38, 0.92)',
   }
 }

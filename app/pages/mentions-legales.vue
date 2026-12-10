@@ -45,7 +45,7 @@
 
       <div class="d-flex align-center ga-2 mb-2">
         <v-icon color="primary">mdi-scale-balance</v-icon>
-        <span class="text-overline font-weight-bold text-primary">Talkiz.tv</span>
+        <span class="text-overline font-weight-bold text-primary">Talkiz.TV</span>
       </div>
 
       <!-- ======================== FRENCH VERSION ======================== -->

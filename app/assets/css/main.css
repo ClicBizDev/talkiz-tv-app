@@ -3,6 +3,65 @@
   --talkizColorBtnVar: #1976D2;
   --talkizColor2nd: #E1F5FE;
   --talkizColorSelect: #3F51B5;
+
+  --tk-bg-app: #DCEBFE;
+  --tk-bg-header: rgba(255, 255, 255, 0.98);
+  --tk-bg-surface: #ffffff;
+  --tk-bg-surface-soft: rgba(255, 255, 255, 0.94);
+  --tk-bg-elevated: #f8fafc;
+  --tk-bg-muted: #f1f5f9;
+  --tk-bg-accent-soft: #eff6ff;
+  --tk-bg-accent-hover: #dbeafe;
+  --tk-border: #e2e8f0;
+  --tk-border-strong: #cbd5e1;
+  --tk-border-accent: #bfdbfe;
+  --tk-text-primary: #0f172a;
+  --tk-text-secondary: #334155;
+  --tk-text-muted: #475569;
+  --tk-text-subtle: #64748b;
+  --tk-text-placeholder: #94a3b8;
+  --tk-text-accent: #1d4ed8;
+  --tk-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
+  --tk-shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --tk-shadow-lg: 0 10px 28px rgba(15, 23, 42, 0.10);
+  --tk-danger-bg: #fef2f2;
+  --tk-danger-border: #fecaca;
+  --tk-divider: rgba(15, 23, 42, 0.08);
+  --tk-cta-gradient: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+  --tk-tv-banner-bg: #eff6ff;
+  --tk-tv-banner-border: #bfdbfe;
+  --tk-tv-banner-text: #1e3a8a;
+}
+
+html.dark {
+  color-scheme: dark;
+  --tk-bg-app: #0b1120;
+  --tk-bg-header: rgba(15, 23, 42, 0.96);
+  --tk-bg-surface: #131c2e;
+  --tk-bg-surface-soft: rgba(19, 28, 46, 0.95);
+  --tk-bg-elevated: #1e293b;
+  --tk-bg-muted: #1e293b;
+  --tk-bg-accent-soft: rgba(33, 150, 243, 0.16);
+  --tk-bg-accent-hover: rgba(33, 150, 243, 0.26);
+  --tk-border: #263348;
+  --tk-border-strong: #334155;
+  --tk-border-accent: rgba(96, 165, 250, 0.38);
+  --tk-text-primary: #f1f5f9;
+  --tk-text-secondary: #cbd5e1;
+  --tk-text-muted: #94a3b8;
+  --tk-text-subtle: #94a3b8;
+  --tk-text-placeholder: #64748b;
+  --tk-text-accent: #60a5fa;
+  --tk-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.32);
+  --tk-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --tk-shadow-lg: 0 12px 30px rgba(0, 0, 0, 0.55);
+  --tk-danger-bg: rgba(239, 68, 68, 0.12);
+  --tk-danger-border: rgba(248, 113, 113, 0.35);
+  --tk-divider: rgba(148, 163, 184, 0.16);
+  --tk-cta-gradient: linear-gradient(135deg, #131c2e 0%, #172554 100%);
+  --tk-tv-banner-bg: rgba(33, 150, 243, 0.15);
+  --tk-tv-banner-border: rgba(96, 165, 250, 0.35);
+  --tk-tv-banner-text: #bfdbfe;
 }
 
 html,
@@ -10,10 +69,47 @@ body {
   margin: 0;
   padding: 0;
   font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: #DCEBFE;
-  color: #0f172a;
+  background-color: var(--tk-bg-app);
+  color: var(--tk-text-primary);
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
+}
+
+html.dark .text-black {
+  color: var(--tk-text-primary) !important;
+}
+
+html.dark .text-grey-darken-1 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-grey-darken-2 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-grey-darken-3 {
+  color: #e2e8f0 !important;
+}
+
+html.dark .text-red-darken-2 {
+  color: #f87171 !important;
+}
+
+html.dark .legal-page h1,
+html.dark .legal-page h2,
+html.dark .legal-page h3 {
+  color: var(--tk-text-primary) !important;
+}
+
+html.dark .legal-page .v-card {
+  border-color: var(--tk-border) !important;
+}
+
+html.dark .v-tooltip > .v-overlay__content {
+  background: #334155 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
 /* Prevent iOS Safari auto-zoom on form inputs */

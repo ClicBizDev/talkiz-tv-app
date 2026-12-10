@@ -281,6 +281,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { useThemeMode } from '../../composables/useThemeMode.js'
 
 const props = defineProps({
   youtubeUrl: {
@@ -308,6 +309,7 @@ const props = defineProps({
 const emit = defineEmits(['update:youtubeUrl', 'clear-error', 'submit-url', 'select-video', 'sign-in'])
 
 const { t, tm, locale } = useI18n()
+const { isDark } = useThemeMode()
 
 const onUrlInput = (e) => {
   emit('update:youtubeUrl', e.target?.value || '')
@@ -321,29 +323,29 @@ const clearUrl = () => {
 const learningSteps = computed(() => [
   {
     icon: 'mdi-eye-outline',
-    color: '#2196F3',
-    bg: '#eff6ff',
+    color: isDark.value ? '#60a5fa' : '#2196F3',
+    bg: isDark.value ? 'rgba(33, 150, 243, 0.16)' : '#eff6ff',
     title: t('landing.steps.s1Title'),
     desc: t('landing.steps.s1Desc'),
   },
   {
     icon: 'mdi-microphone-outline',
-    color: '#0284c7',
-    bg: '#e0f2fe',
+    color: isDark.value ? '#38bdf8' : '#0284c7',
+    bg: isDark.value ? 'rgba(56, 189, 248, 0.16)' : '#e0f2fe',
     title: t('landing.steps.s2Title'),
     desc: t('landing.steps.s2Desc'),
   },
   {
     icon: 'mdi-target',
-    color: '#d97706',
-    bg: '#fef3c7',
+    color: isDark.value ? '#fbbf24' : '#d97706',
+    bg: isDark.value ? 'rgba(245, 158, 11, 0.16)' : '#fef3c7',
     title: t('landing.steps.s3Title'),
     desc: t('landing.steps.s3Desc'),
   },
   {
     icon: 'mdi-brain',
-    color: '#0f766e',
-    bg: '#f0fdfa',
+    color: isDark.value ? '#2dd4bf' : '#0f766e',
+    bg: isDark.value ? 'rgba(20, 184, 166, 0.16)' : '#f0fdfa',
     title: t('landing.steps.s4Title'),
     desc: t('landing.steps.s4Desc'),
   },
@@ -408,7 +410,7 @@ const formatVideoDate = (rawDate) => {
   line-height: 1.12;
   font-weight: 850;
   letter-spacing: -0.03em;
-  color: #0f172a;
+  color: var(--tk-text-primary);
 }
 
 .hero-tagline {
@@ -417,18 +419,22 @@ const formatVideoDate = (rawDate) => {
   line-height: 1.35;
   font-weight: 700;
   letter-spacing: -0.015em;
-  color: #0f172a;
+  color: var(--tk-text-primary);
 }
 
 .hero-headline-accent {
   color: #1976d2;
 }
 
+:global(html.dark) .hero-headline-accent {
+  color: #60a5fa;
+}
+
 .hero-subtitle {
   max-width: 680px;
   font-size: clamp(0.98rem, 1.8vw, 1.15rem);
   line-height: 1.6;
-  color: #334155;
+  color: var(--tk-text-secondary);
 }
 
 .hero-cta-box {
@@ -436,11 +442,11 @@ const formatVideoDate = (rawDate) => {
 }
 
 .hero-url-bar {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1.5px solid #cbd5e1;
+  background: var(--tk-bg-surface-soft);
+  border: 1.5px solid var(--tk-border-strong);
   border-radius: 16px;
   padding: 6px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--tk-shadow-lg);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -461,18 +467,18 @@ const formatVideoDate = (rawDate) => {
   outline: none;
   background: transparent;
   font-size: 0.95rem;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   min-width: 0;
 }
 
 .hero-url-input::placeholder {
-  color: #94a3b8;
+  color: var(--tk-text-placeholder);
 }
 
 .hero-url-clear {
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--tk-text-subtle);
   font-size: 14px;
   cursor: pointer;
   padding: 4px 6px;
@@ -480,8 +486,8 @@ const formatVideoDate = (rawDate) => {
 }
 
 .hero-url-clear:hover {
-  color: #0f172a;
-  background: #f1f5f9;
+  color: var(--tk-text-primary);
+  background: var(--tk-bg-muted);
 }
 
 .hero-submit-btn {
@@ -491,7 +497,7 @@ const formatVideoDate = (rawDate) => {
 
 .hero-reassurance {
   font-size: 0.82rem;
-  color: #475569;
+  color: var(--tk-text-muted);
   font-weight: 500;
 }
 
@@ -500,6 +506,10 @@ const formatVideoDate = (rawDate) => {
   font-weight: 600;
   color: #1976d2;
   text-decoration: none;
+}
+
+:global(html.dark) .hero-explore-anchor {
+  color: #60a5fa;
 }
 
 .hero-explore-anchor:hover {
@@ -520,41 +530,45 @@ const formatVideoDate = (rawDate) => {
   margin-bottom: 6px;
 }
 
+:global(html.dark) .section-eyebrow {
+  color: #60a5fa;
+}
+
 .section-title {
   font-size: clamp(1.4rem, 3vw, 2rem);
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.02em;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   margin-bottom: 8px;
 }
 
 .section-title-sm {
   font-size: clamp(1.2rem, 2.4vw, 1.55rem);
   font-weight: 800;
-  color: #0f172a;
+  color: var(--tk-text-primary);
 }
 
 .section-subtitle {
   font-size: 0.96rem;
   line-height: 1.55;
-  color: #475569;
+  color: var(--tk-text-muted);
   margin-bottom: 0;
 }
 
 .feature-card,
 .usecase-card,
 .trust-card {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid #e2e8f0;
+  background: var(--tk-bg-surface-soft);
+  border: 1px solid var(--tk-border);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .feature-card:hover,
 .usecase-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
-  border-color: #bfdbfe;
+  box-shadow: var(--tk-shadow-lg);
+  border-color: var(--tk-border-accent);
 }
 
 .feature-icon-box {
@@ -570,7 +584,7 @@ const formatVideoDate = (rawDate) => {
   width: 42px;
   height: 42px;
   border-radius: 11px;
-  background: #eff6ff;
+  background: var(--tk-bg-accent-soft);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -579,31 +593,31 @@ const formatVideoDate = (rawDate) => {
 .feature-card-title {
   font-size: 1rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   line-height: 1.3;
 }
 
 .feature-card-desc {
   font-size: 0.88rem;
   line-height: 1.55;
-  color: #475569;
+  color: var(--tk-text-muted);
 }
 
 .trust-title {
   font-size: 0.92rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   line-height: 1.3;
 }
 
 /* Comparison Cards */
 .compare-card--passive {
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid #cbd5e1;
+  background: var(--tk-bg-surface-soft);
+  border: 1px solid var(--tk-border-strong);
 }
 
 .compare-card--active {
-  background: #ffffff;
+  background: var(--tk-bg-surface);
   border: 2px solid #2196F3;
   box-shadow: 0 12px 30px rgba(33, 150, 243, 0.12) !important;
 }
@@ -614,8 +628,8 @@ const formatVideoDate = (rawDate) => {
   margin: 0;
 }
 
-.compare-title--passive { color: #475569; }
-.compare-title--active { color: #0f172a; }
+.compare-title--passive { color: var(--tk-text-muted); }
+.compare-title--active { color: var(--tk-text-primary); }
 
 .compare-list {
   list-style: none;
@@ -634,21 +648,21 @@ const formatVideoDate = (rawDate) => {
   line-height: 1.5;
 }
 
-.compare-item--passive { color: #64748b; }
-.compare-item--active { color: #1e293b; font-weight: 500; }
+.compare-item--passive { color: var(--tk-text-subtle); }
+.compare-item--active { color: var(--tk-text-secondary); font-weight: 500; }
 
 /* Recent Video Grid */
 .recent-video-card {
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-bg-surface);
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .recent-video-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1) !important;
-  border-color: #cbd5e1;
+  box-shadow: var(--tk-shadow-lg) !important;
+  border-color: var(--tk-border-strong);
 }
 
 .recent-thumb-wrapper {
@@ -704,7 +718,7 @@ const formatVideoDate = (rawDate) => {
 .recent-video-title {
   font-size: 0.88rem;
   line-height: 1.35;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -714,8 +728,8 @@ const formatVideoDate = (rawDate) => {
 
 /* Final CTA Banner */
 .final-cta-banner {
-  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
-  border: 1.5px solid #bfdbfe;
+  background: var(--tk-cta-gradient);
+  border: 1.5px solid var(--tk-border-accent);
   border-radius: 24px;
   box-shadow: 0 12px 32px rgba(33, 150, 243, 0.1);
 }
@@ -723,12 +737,12 @@ const formatVideoDate = (rawDate) => {
 .final-cta-title {
   font-size: clamp(1.3rem, 2.8vw, 1.85rem);
   font-weight: 800;
-  color: #0f172a;
+  color: var(--tk-text-primary);
 }
 
 .final-cta-sub {
   max-width: 560px;
   font-size: 0.96rem;
-  color: #475569;
+  color: var(--tk-text-muted);
 }
 </style>

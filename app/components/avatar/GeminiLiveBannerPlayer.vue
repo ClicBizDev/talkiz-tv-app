@@ -180,13 +180,13 @@
       v-if="quizResult"
       class="quiz-result-card"
       :style="{
-        backgroundColor: quizResult.tier.bg,
-        borderColor: quizResult.tier.border,
+        backgroundColor: isDark ? quizResult.tier.darkBg : quizResult.tier.bg,
+        borderColor: isDark ? quizResult.tier.darkBorder : quizResult.tier.border,
       }"
       @click.stop
     >
       <div class="quiz-result-header">
-        <div class="quiz-result-badge" :style="{ color: quizResult.tier.color }">
+        <div class="quiz-result-badge" :style="{ color: isDark ? quizResult.tier.darkColor : quizResult.tier.color }">
           <span style="font-size: 1.2rem;">{{ quizResult.tier.icon }}</span>
           <span>{{ quizResult.tier.label }}</span>
         </div>
@@ -440,6 +440,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import AiMicAnimation from '../AiMicAnimation.vue'
 import { apiClient, getAccessToken, getHost } from '../../services/api.js'
 import { useQuizMastery } from '../../composables/useQuizMastery.js'
+import { useThemeMode } from '../../composables/useThemeMode.js'
 import { useAuthStore } from '../../../stores/auth'
 import {
   GEMINI_VOICE_IDS,
@@ -513,6 +514,7 @@ const showLauncherMenu = computed(() => {
 
 // ── Quiz / Knowledge Mastery State ─────────────────────────────────────────
 const authStore = useAuthStore()
+const { isDark } = useThemeMode()
 const { saveQuizScore, getProjectMastery, getMasteryTier } = useQuizMastery()
 
 const userBrowserLang = computed(() => {
@@ -708,7 +710,7 @@ const buildConversationShareText = ({ boldStyle = 'markdown' } = {}) => {
   }
 
   lines.push('')
-  lines.push('— Via Talkiz.tv (https://talkiz.tv)')
+  lines.push('— Via Talkiz.TV (https://talkiz.tv)')
   return lines.join('\n')
 }
 
@@ -745,7 +747,7 @@ const buildConversationShareHtml = () => {
       : `🎯 Quiz Score: ${quizResult.value.score}% (${quizResult.value.tier?.label || ''})`
     parts.push(`<p><strong>${escapeHtml(quizLine)}</strong></p>`)
   }
-  parts.push('<p>— Via <a href="https://talkiz.tv">Talkiz.tv</a></p>')
+  parts.push('<p>— Via <a href="https://talkiz.tv">Talkiz.TV</a></p>')
   return parts.join('\n')
 }
 
@@ -805,7 +807,7 @@ const copyConversationText = async () => {
 const shareConversation = async () => {
   if (!hasShareableConversation.value) return
   const text = buildConversationShareText({ boldStyle: 'whatsapp' })
-  const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || 'Talkiz.tv').trim()
+  const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || 'Talkiz.TV').trim()
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
       await navigator.share({ title, text })
@@ -820,8 +822,8 @@ const shareConversation = async () => {
 
 const shareViaGmailWeb = () => {
   if (typeof window === 'undefined' || !hasShareableConversation.value) return
-  const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || 'Talkiz.tv').trim()
-  const subject = `Talkiz.tv — ${title}`
+  const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || 'Talkiz.TV').trim()
+  const subject = `Talkiz.TV — ${title}`
   const rawBody = buildConversationShareText({ boldStyle: 'plain' })
   const safeBody = rawBody.length > 6500 ? `${rawBody.slice(0, 6500)}\n…` : rawBody
   const url = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`
@@ -892,12 +894,14 @@ const activeSuggestedQuestions = computed(() =>
 )
 
 const effectiveBgColor = computed(() => {
+  if (isDark.value) return '#131c2e'
   if (props.bgColor === 'custom') return props.bgCustom || '#FFFFFF'
   if (props.bgColor === 'black') return '#111827'
   return '#FFFFFF'
 })
 
 const effectiveTextColor = computed(() => {
+  if (isDark.value) return '#f1f5f9'
   if (props.textColor === 'custom') return props.textCustom || '#000000'
   if (props.textColor === 'white') return '#FFFFFF'
   return '#0f172a'
@@ -913,8 +917,8 @@ const bannerStyle = computed(() => ({
   backgroundColor: effectiveBgColor.value,
   color: effectiveTextColor.value,
   borderRadius: props.borderRadius,
-  border: '1px solid #e2e8f0',
-  boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
+  border: '1px solid var(--tk-border)',
+  boxShadow: 'var(--tk-shadow-md)',
   padding: '12px 14px',
   position: 'relative',
   cursor: bannerState.value === 'initial' ? 'pointer' : 'default',
@@ -927,8 +931,8 @@ const conversationCardStyle = computed(() => ({
   backgroundColor: effectiveBgColor.value,
   color: effectiveTextColor.value,
   borderRadius: props.borderRadius,
-  border: '1px solid #e2e8f0',
-  boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
+  border: '1px solid var(--tk-border)',
+  boxShadow: 'var(--tk-shadow-md)',
 }))
 
 const topSectionStyle = computed(() => ({
@@ -945,11 +949,20 @@ const contentStyle = computed(() => ({
   order: (bannerState.value === 'conversation' || activeSuggestedQuestions.value.length > 0) ? 2 : 1,
 }))
 
-const suggestedQuestionBtnStyle = computed(() => ({
-  color: effectiveTextColor.value,
-  borderColor: effectiveTextColor.value === '#FFFFFF' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.14)',
-  backgroundColor: effectiveTextColor.value === '#FFFFFF' ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.03)',
-}))
+const suggestedQuestionBtnStyle = computed(() => {
+  if (isDark.value) {
+    return {
+      color: '#f1f5f9',
+      borderColor: 'rgba(148, 163, 184, 0.24)',
+      backgroundColor: 'rgba(30, 41, 59, 0.85)',
+    }
+  }
+  return {
+    color: effectiveTextColor.value,
+    borderColor: effectiveTextColor.value === '#FFFFFF' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.14)',
+    backgroundColor: effectiveTextColor.value === '#FFFFFF' ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.03)',
+  }
+})
 
 // ── Gemini Live WebSocket & Audio State ────────────────────────────────────
 // Binary voice resolution: Male = Zubenelgenubi (default), Female = Laomedeia
@@ -4073,7 +4086,7 @@ defineExpose({
   width: 100%;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  border-top: 1px solid var(--tk-divider);
   flex: 0 1 auto;
   max-height: 132px;
   overflow-y: auto;
@@ -4088,7 +4101,7 @@ defineExpose({
   border-radius: 10px;
   border: 1px solid rgba(33, 150, 243, 0.25);
   background: rgba(33, 150, 243, 0.08);
-  color: #0f172a;
+  color: var(--tk-text-primary);
   font-size: 0.82rem;
   font-weight: 500;
   text-align: left;
@@ -4131,7 +4144,7 @@ defineExpose({
   border-radius: 9px;
   border: 1.5px solid rgba(33, 150, 243, 0.38);
   background: linear-gradient(135deg, rgba(33, 150, 243, 0.11), rgba(16, 185, 129, 0.11));
-  color: #0f172a;
+  color: var(--tk-text-primary);
   font-size: 0.81rem;
   font-weight: 700;
   text-align: left;
@@ -4167,7 +4180,7 @@ defineExpose({
 .quiz-saved-caption {
   font-size: 0.62rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--tk-text-subtle);
   line-height: 1;
   white-space: nowrap;
 }
@@ -4189,7 +4202,7 @@ defineExpose({
   border-radius: 999px;
   border: 1px solid rgba(33, 150, 243, 0.32);
   background: rgba(33, 150, 243, 0.08);
-  color: #0f172a;
+  color: var(--tk-text-primary);
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -4204,8 +4217,8 @@ defineExpose({
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--tk-bg-elevated);
+  border: 1px solid var(--tk-border);
   width: 100%;
 }
 
@@ -4220,7 +4233,7 @@ defineExpose({
 .quiz-live-title {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--tk-text-primary);
 }
 
 .quiz-hint-btn {
@@ -4238,6 +4251,16 @@ defineExpose({
   background: #fef3c7;
 }
 
+:global(html.dark) .quiz-hint-btn {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.38);
+  color: #fbbf24;
+}
+
+:global(html.dark) .quiz-hint-btn:hover {
+  background: rgba(245, 158, 11, 0.25);
+}
+
 .quiz-dots-row {
   display: grid;
   gap: 6px;
@@ -4248,14 +4271,14 @@ defineExpose({
   flex: 1;
   height: 30px;
   border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  border: 1px solid var(--tk-border-strong);
+  background: var(--tk-bg-surface);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #64748b;
+  color: var(--tk-text-subtle);
   transition: all 0.2s ease;
 }
 
@@ -4275,8 +4298,23 @@ defineExpose({
 }
 
 .quiz-dot-item--answered {
-  border-color: #cbd5e1;
-  background: #f1f5f9;
+  border-color: var(--tk-border-strong);
+  background: var(--tk-bg-muted);
+}
+
+:global(html.dark) .quiz-dot-item--correct {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(34, 197, 94, 0.16);
+}
+
+:global(html.dark) .quiz-dot-item--partial {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(245, 158, 11, 0.16);
+}
+
+:global(html.dark) .quiz-dot-item--wrong {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.16);
 }
 
 .quiz-dot-answered {
@@ -4329,13 +4367,13 @@ defineExpose({
 .quiz-result-action-text {
   font-size: 0.82rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--tk-text-primary);
   line-height: 1.4;
 }
 
 .quiz-result-feedback {
   font-size: 0.79rem;
-  color: #475569;
+  color: var(--tk-text-secondary);
   line-height: 1.4;
 }
 
@@ -4349,7 +4387,7 @@ defineExpose({
 .quiz-missed-heading {
   font-size: 0.76rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--tk-text-secondary);
 }
 
 .quiz-result-cta-row {
@@ -4381,8 +4419,8 @@ defineExpose({
 }
 
 .quiz-cta-btn--secondary {
-  background: rgba(15, 23, 42, 0.08);
-  color: #0f172a;
+  background: var(--tk-divider);
+  color: var(--tk-text-primary);
 }
 
 /* ── Dedicated Conversation Card ─────────────────────────────────────────── */
@@ -4405,7 +4443,7 @@ defineExpose({
   gap: 8px;
   row-gap: 6px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  border-bottom: 1px solid var(--tk-divider);
   flex-shrink: 0;
 }
 
@@ -4418,7 +4456,7 @@ defineExpose({
 .conversation-panel-title {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   letter-spacing: 0.01em;
 }
 
@@ -4436,10 +4474,10 @@ defineExpose({
   min-height: 28px;
   min-width: 28px;
   padding: 0 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--tk-border);
   border-radius: 7px;
-  background: #f8fafc;
-  color: #475569;
+  background: var(--tk-bg-elevated);
+  color: var(--tk-text-muted);
   font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
@@ -4447,9 +4485,9 @@ defineExpose({
 }
 
 .conversation-action-btn:hover:not(:disabled) {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background: var(--tk-bg-accent-soft);
+  border-color: var(--tk-border-accent);
+  color: var(--tk-text-accent);
 }
 
 .conversation-action-btn:disabled {
@@ -4464,15 +4502,21 @@ defineExpose({
   color: #15803d;
 }
 
+:global(html.dark) .conversation-action-btn--success {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(74, 222, 128, 0.4);
+  color: #4ade80;
+}
+
 .conversation-share-menu {
   position: absolute;
   top: 40px;
   right: 10px;
   z-index: 25;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--tk-bg-surface);
+  border: 1px solid var(--tk-border);
   border-radius: 10px;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--tk-shadow-lg);
   padding: 4px;
   min-width: 165px;
   display: flex;
@@ -4489,7 +4533,7 @@ defineExpose({
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #0f172a;
+  color: var(--tk-text-primary);
   font-size: 0.78rem;
   font-weight: 600;
   text-align: left;
@@ -4498,16 +4542,16 @@ defineExpose({
 }
 
 .conversation-share-item:hover {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--tk-bg-accent-soft);
+  color: var(--tk-text-accent);
 }
 
 .conversation-status-pill {
   font-size: 0.69rem;
   font-weight: 600;
-  color: #1d4ed8;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  color: var(--tk-text-accent);
+  background: var(--tk-bg-accent-soft);
+  border: 1px solid var(--tk-border-accent);
   padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
@@ -4516,7 +4560,7 @@ defineExpose({
 .conversation-clear-btn {
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--tk-text-subtle);
   font-size: 0.78rem;
   line-height: 1;
   padding: 3px 5px;
@@ -4525,8 +4569,8 @@ defineExpose({
 }
 
 .conversation-clear-btn:hover {
-  background: rgba(15, 23, 42, 0.06);
-  color: #0f172a;
+  background: var(--tk-divider);
+  color: var(--tk-text-primary);
 }
 
 .conversation-messages-list {
@@ -4544,7 +4588,7 @@ defineExpose({
   margin: auto;
   text-align: center;
   font-size: 0.79rem;
-  color: #64748b;
+  color: var(--tk-text-subtle);
   padding: 12px 8px;
   line-height: 1.4;
 }
@@ -4560,16 +4604,16 @@ defineExpose({
 
 .conv-msg--user {
   align-self: flex-end;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #0f172a;
+  background: var(--tk-bg-accent-soft);
+  border: 1px solid var(--tk-border-accent);
+  color: var(--tk-text-primary);
 }
 
 .conv-msg--assistant {
   align-self: flex-start;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  color: #0f172a;
+  background: var(--tk-bg-elevated);
+  border: 1px solid var(--tk-border);
+  color: var(--tk-text-primary);
 }
 
 .conv-msg--live {
@@ -4582,12 +4626,12 @@ defineExpose({
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: #334155;
+  color: var(--tk-text-secondary);
   margin-bottom: 2px;
 }
 
 .conv-msg--user .conv-msg-role {
-  color: #1d4ed8;
+  color: var(--tk-text-accent);
 }
 
 .conv-msg-text {
@@ -4615,9 +4659,9 @@ defineExpose({
   min-width: 0;
   padding: 4px 8px;
   border-radius: 7px;
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  color: #1e40af;
+  border: 1px solid var(--tk-border-accent);
+  background: var(--tk-bg-accent-soft);
+  color: var(--tk-text-accent);
   font-size: 0.73rem;
   font-weight: 600;
   text-align: left;
@@ -4626,7 +4670,7 @@ defineExpose({
 }
 
 .conv-moment-jump-btn:hover {
-  background: #dbeafe;
+  background: var(--tk-bg-accent-hover);
 }
 
 .conv-moment-clock {
@@ -4648,9 +4692,9 @@ defineExpose({
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-bg-surface);
+  color: var(--tk-text-muted);
   font-size: 0.75rem;
   font-weight: 700;
   text-decoration: none;
@@ -4658,9 +4702,9 @@ defineExpose({
 }
 
 .conv-moment-ext-link:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background: var(--tk-bg-accent-soft);
+  border-color: var(--tk-border-accent);
+  color: var(--tk-text-accent);
 }
 
 @media (max-width: 1023px) {

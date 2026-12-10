@@ -10,12 +10,12 @@
       <div class="tv-brand-header">
         <img
           src="/logo-talkiz-tv-icon.svg?v=1"
-          alt="Talkiz.tv"
+          alt="Talkiz.TV"
           width="48"
           height="48"
           class="tv-brand-icon"
         />
-        <span class="tv-brand-title">Talkiz<span style="color: #60a5fa;">.tv</span></span>
+        <span class="tv-brand-title">Talkiz<span style="color: #60a5fa;">.TV</span></span>
         <span class="tv-mode-badge">MODE TV</span>
       </div>
 
@@ -87,7 +87,7 @@
         <div class="tv-overlay-left">
           <img
             src="/logo-talkiz-tv-icon.svg?v=1"
-            alt="Talkiz.tv"
+            alt="Talkiz.TV"
             width="28"
             height="28"
           />
@@ -144,7 +144,7 @@ const supabase = useSupabaseClient()
 
 const roomCode = ref('')
 const pairingUrl = ref('')
-const originHost = ref('talkiz.tv')
+const originHost = ref('Talkiz.TV')
 const remoteConnected = ref(false)
 const currentVideoId = ref('')
 const currentVideoTitle = ref('')
@@ -282,7 +282,7 @@ const subscribeToRoom = async (code) => {
 
   roomCode.value = code
   if (typeof window !== 'undefined') {
-    originHost.value = window.location.host || 'talkiz.tv'
+    originHost.value = (window.location.host || 'Talkiz.TV').replace(/^talkiz\.tv$/i, 'Talkiz.TV')
     pairingUrl.value = `${window.location.origin}/?tv=${code}`
     sessionStorage.setItem(SCREEN_CODE_STORAGE_KEY, code)
   }

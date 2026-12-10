@@ -45,7 +45,7 @@
 
       <div class="d-flex align-center ga-2 mb-2">
         <v-icon color="primary">mdi-file-document-outline</v-icon>
-        <span class="text-overline font-weight-bold text-primary">Talkiz.tv</span>
+        <span class="text-overline font-weight-bold text-primary">Talkiz.TV</span>
       </div>
 
       <!-- ======================== FRENCH VERSION ======================== -->
@@ -54,7 +54,7 @@
           Conditions Générales d'Utilisation et de Vente (CGU / CGV)
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Application : <strong>Talkiz.tv</strong> — Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Dernière mise à jour : 03/12/2026
+          Application : <strong>Talkiz.TV</strong> — Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Dernière mise à jour : 03/12/2026
         </p>
 
         <v-divider class="mb-6" />
@@ -73,7 +73,7 @@
             <li><strong>Hébergeur Base de données</strong> : Supabase :  (Irlande, région <code>eu-west-1</code>, Union européenne).</li>
           </ul>
           <div class="legal-callout">
-            <strong>Mention de non-affiliation et API YouTube :</strong> Talkiz.tv (Talkiz Video) est un service indépendant qui utilise les services d’API YouTube. Il n’est ni affilié, ni sponsorisé, ni approuvé par YouTube ou Google LLC (YouTube est une marque déposée de Google LLC). En utilisant Talkiz.tv, l’Utilisateur accepte également d’être lié par les <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-primary">Conditions d’utilisation de YouTube</a>.
+            <strong>Mention de non-affiliation et API YouTube :</strong> Talkiz.TV (Talkiz Video) est un service indépendant qui utilise les services d’API YouTube. Il n’est ni affilié, ni sponsorisé, ni approuvé par YouTube ou Google LLC (YouTube est une marque déposée de Google LLC). En utilisant Talkiz.TV, l’Utilisateur accepte également d’être lié par les <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-primary">Conditions d’utilisation de YouTube</a>.
           </div>
         </section>
 
@@ -204,7 +204,7 @@
           Terms of Use and Sale
         </h1>
         <p class="text-caption text-grey-darken-1 mb-6">
-          Application: <strong>Talkiz.tv</strong> — Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Last updated: December 3, 2026
+          Application: <strong>Talkiz.TV</strong> — Talkiz Video (<a href="https://talkiz.tv" class="text-primary">https://talkiz.tv</a>) &bull; Last updated: December 3, 2026
         </p>
 
         <v-divider class="mb-6" />
@@ -223,7 +223,7 @@
           <li><strong>Database host</strong>: Supabase: Irlande, région <code>eu-west-1</code>, Union européenne).</li>
           </ul>
           <div class="legal-callout">
-            <strong>Non-affiliation &amp; YouTube API notice:</strong> Talkiz.tv (Talkiz Video) is an independent service that uses YouTube API Services. It is not affiliated with, sponsored by, or endorsed by YouTube or Google LLC (YouTube is a registered trademark of Google LLC). By using Talkiz.tv, the User also agrees to be bound by the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-primary">YouTube Terms of Service</a>.
+            <strong>Non-affiliation &amp; YouTube API notice:</strong> Talkiz.TV (Talkiz Video) is an independent service that uses YouTube API Services. It is not affiliated with, sponsored by, or endorsed by YouTube or Google LLC (YouTube is a registered trademark of Google LLC). By using Talkiz.TV, the User also agrees to be bound by the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-primary">YouTube Terms of Service</a>.
           </div>
         </section>
 

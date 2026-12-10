@@ -38,7 +38,7 @@
         <!-- ==================== TAB 1 : PROFIL ==================== -->
         <div v-if="activeTab === 'profile'">
             <!-- Identity -->
-            <div class="d-flex align-center ga-3 mb-5 pa-3 rounded-lg" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+            <div class="d-flex align-center ga-3 mb-5 pa-3 rounded-lg" style="background: var(--tk-bg-elevated); border: 1px solid var(--tk-border);">
               <v-avatar size="48" color="primary">
                 <img
                   v-if="authStore.avatarUrl && !avatarLoadError"
@@ -67,7 +67,7 @@
             </div>
 
             <!-- Plan, Credits & Videos -->
-            <div class="rounded-lg mb-4 overflow-hidden" style="border: 1px solid #e2e8f0; background: #ffffff;">
+            <div class="rounded-lg mb-4 overflow-hidden" style="border: 1px solid var(--tk-border); background: var(--tk-bg-surface);">
               <div class="d-flex align-center justify-space-between ga-2 px-3 py-3">
                 <div class="d-flex align-center ga-2" style="min-width: 0;">
                   <v-icon color="amber-darken-2" class="flex-shrink-0">mdi-crown-outline</v-icon>
@@ -140,7 +140,7 @@
             </v-btn>
 
             <!-- Danger Zone (GDPR Right to Erasure) -->
-            <div class="pa-3 rounded-lg" style="background: #fef2f2; border: 1px solid #fecaca;">
+            <div class="pa-3 rounded-lg" style="background: var(--tk-danger-bg); border: 1px solid var(--tk-danger-border);">
               <div class="text-caption font-weight-bold text-red-darken-2 mb-1 d-flex align-center ga-1">
                 <v-icon size="15" color="error">mdi-alert-outline</v-icon>
                 {{ t('account.dangerZone.title') }}
@@ -165,9 +165,51 @@
 
         <!-- ==================== TAB 2 : PARAMÈTRES ==================== -->
         <div v-else>
+            <!-- Theme / Appearance Mode (Light / Dark / System) -->
+            <div class="mb-4">
+              <label class="text-body-2 font-weight-bold d-block mb-2" style="color: var(--tk-text-primary);">
+                {{ t('account.settings.themeLabel') }}
+              </label>
+              <div class="voice-gender-toggle" role="radiogroup" :aria-label="t('account.settings.themeLabel')">
+                <button
+                  type="button"
+                  role="radio"
+                  class="voice-gender-btn"
+                  :class="{ 'voice-gender-btn--active': themeMode === 'light' }"
+                  :aria-checked="themeMode === 'light'"
+                  @click="setThemeMode('light')"
+                >
+                  <v-icon size="17">mdi-white-balance-sunny</v-icon>
+                  <span>{{ t('account.settings.themeLight') }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  class="voice-gender-btn"
+                  :class="{ 'voice-gender-btn--active': themeMode === 'dark' }"
+                  :aria-checked="themeMode === 'dark'"
+                  @click="setThemeMode('dark')"
+                >
+                  <v-icon size="17">mdi-weather-night</v-icon>
+                  <span>{{ t('account.settings.themeDark') }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  class="voice-gender-btn"
+                  :class="{ 'voice-gender-btn--active': themeMode === 'system' }"
+                  :aria-checked="themeMode === 'system'"
+                  @click="setThemeMode('system')"
+                >
+                  <v-icon size="17">mdi-theme-light-dark</v-icon>
+                  <span>{{ t('account.settings.themeSystem') }}</span>
+                </button>
+              </div>
+            </div>
+
             <!-- Voice Selection (Binary: Homme / Femme) -->
             <div class="mb-4">
-              <label class="text-body-2 font-weight-bold d-block mb-2" style="color: #0f172a;">
+              <label class="text-body-2 font-weight-bold d-block mb-2" style="color: var(--tk-text-primary);">
                 {{ t('account.settings.voiceLabel') }}
               </label>
               <div class="voice-gender-toggle" role="radiogroup" :aria-label="t('account.settings.voiceLabel')">
@@ -200,7 +242,7 @@
 
             <!-- Quiz Question Count (3..10) -->
             <div class="mb-4">
-              <label class="text-body-2 font-weight-bold d-block mb-1" style="color: #0f172a;">
+              <label class="text-body-2 font-weight-bold d-block mb-1" style="color: var(--tk-text-primary);">
                 {{ t('account.settings.quizLabel') }}
               </label>
               <v-select
@@ -224,12 +266,12 @@
             <!-- Max Videos Quota -->
             <div
               class="pa-3 rounded-lg mb-3"
-              style="background: #f8fafc; border: 1px solid #e2e8f0;"
+              style="background: var(--tk-bg-elevated); border: 1px solid var(--tk-border);"
             >
               <div class="d-flex align-center justify-space-between ga-2 mb-1">
                 <div class="d-flex align-center ga-2">
                   <v-icon size="19" color="primary">mdi-play-box-multiple-outline</v-icon>
-                  <span class="text-body-2 font-weight-bold" style="color: #0f172a;">
+                  <span class="text-body-2 font-weight-bold" style="color: var(--tk-text-primary);">
                     {{ t('account.settings.maxVideosLabel') }}
                   </span>
                 </div>
@@ -243,7 +285,7 @@
                 </v-chip>
               </div>
 
-              <div class="text-h6 font-weight-bold mb-1" style="color: #0f172a;">
+              <div class="text-h6 font-weight-bold mb-1" style="color: var(--tk-text-primary);">
                 {{
                   authStore.isPaidPlan
                     ? t('account.settings.maxVideosPaidValue')
@@ -340,6 +382,7 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '../../../stores/auth'
 import { useVideosStore } from '../../../stores/videos'
 import videoService from '../../services/video.service.js'
+import { useThemeMode } from '../../composables/useThemeMode.js'
 import {
   MALE_GEMINI_VOICE,
   FEMALE_GEMINI_VOICE,
@@ -362,6 +405,7 @@ const supabase = useSupabaseClient()
 const authStore = useAuthStore()
 const videosStore = useVideosStore()
 const { t } = useI18n()
+const { themeMode, setThemeMode } = useThemeMode()
 
 const activeTab = ref('profile')
 const avatarLoadError = ref(false)
@@ -529,9 +573,9 @@ const executeAccountDeletion = async () => {
   display: flex;
   gap: 4px;
   padding: 4px;
-  background: #f1f5f9;
+  background: var(--tk-bg-muted);
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--tk-border);
   flex-shrink: 0;
 }
 
@@ -546,7 +590,7 @@ const executeAccountDeletion = async () => {
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #475569;
+  color: var(--tk-text-muted);
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
@@ -554,9 +598,9 @@ const executeAccountDeletion = async () => {
 }
 
 .account-tab-btn--active {
-  background: #ffffff;
-  color: #1d4ed8;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  background: var(--tk-bg-surface);
+  color: var(--tk-text-accent);
+  box-shadow: var(--tk-shadow-sm);
 }
 
 .account-wrap-btn {
@@ -575,9 +619,9 @@ const executeAccountDeletion = async () => {
   display: flex;
   gap: 6px;
   padding: 4px;
-  background: #f1f5f9;
+  background: var(--tk-bg-muted);
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--tk-border);
 }
 
 .voice-gender-btn {
@@ -586,28 +630,28 @@ const executeAccountDeletion = async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 6px;
+  padding: 8px 10px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: #475569;
-  font-size: 0.9rem;
+  color: var(--tk-text-muted);
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .voice-gender-btn:hover:not(:disabled):not(.voice-gender-btn--active) {
-  background: rgba(255, 255, 255, 0.55);
-  color: #0f172a;
+  background: var(--tk-bg-accent-soft);
+  color: var(--tk-text-primary);
 }
 
 .voice-gender-btn--active {
-  background: #ffffff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  background: var(--tk-bg-surface);
+  color: var(--tk-text-accent);
+  border-color: var(--tk-border-accent);
+  box-shadow: var(--tk-shadow-sm);
 }
 
 .voice-gender-btn:disabled {

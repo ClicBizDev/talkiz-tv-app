@@ -11,7 +11,7 @@ export default {
   },
 
   meta: {
-    homeTitle: 'Talkiz.tv — Learn by Talking with Any YouTube Video',
+    homeTitle: 'Talkiz.TV — Learn by Talking with Any YouTube Video',
   },
 
   nav: {
@@ -24,6 +24,8 @@ export default {
     signInShort: 'Sign in',
     tvModeTooltip: 'TV / Second Screen Mode (/tv)',
     tvConnectedTooltip: 'Connected to TV ({{code}})',
+    toggleDarkMode: 'Switch to dark mode',
+    toggleLightMode: 'Switch to light mode',
   },
 
   tvBanner: {
@@ -102,7 +104,7 @@ export default {
       titleStart: 'Stop just watching videos. ',
       titleHighlight: 'Learn by talking with them.',
       subtitle:
-        'Paste any YouTube lecture, talk, or documentary: Talkiz.tv turns it into an interactive voice tutor that answers your questions, jumps to key moments, and tests your mastery.',
+        'Paste any YouTube lecture, talk, or documentary: Talkiz.TV turns it into an interactive voice tutor that answers your questions, jumps to key moments, and tests your mastery.',
       ctaStart: 'Start learning free',
       reassurance: '10 free minutes at sign-up • No credit card required • All languages supported',
       exploreLink: 'Or try an already-indexed video below',
@@ -124,7 +126,7 @@ export default {
       eyebrow: 'THE LEARNING LOOP',
       title: 'A new way to learn from any video',
       subtitle:
-        'YouTube is already the world’s largest university. Talkiz.tv gives every video a patient private tutor.',
+        'YouTube is already the world’s largest university. Talkiz.TV gives every video a patient private tutor.',
       s1Title: '1. Watch without limits',
       s1Desc:
         'Multimodal AI analyzes both spoken audio and on-screen slides, charts, and formulas — even on 2-hour lectures.',
@@ -148,7 +150,7 @@ export default {
         'Foreign-language lectures stay hard to follow and question',
         'No feedback loop to check what you truly understood',
       ],
-      activeTitle: 'Talkiz.tv (Active Learning)',
+      activeTitle: 'Talkiz.TV (Active Learning)',
       activeItems: [
         'Pause = instant voice Q&A synchronized with the video',
         'One-click jump buttons to exact explanations, skipping intros',
@@ -160,7 +162,7 @@ export default {
       badge: 'TV MODE • /tv',
       title: 'The video on the big screen. Your voice tutor in your hand.',
       description:
-        'Open talkiz.tv/tv on your smart TV, living-room browser, or classroom projector and pair your phone in 3 seconds. Enjoy cinema-grade playback on screen while keeping voice chat, playback controls, and quizzes on mobile.',
+        'Open Talkiz.TV/tv on your smart TV, living-room browser, or classroom projector and pair your phone in 3 seconds. Enjoy cinema-grade playback on screen while keeping voice chat, playback controls, and quizzes on mobile.',
       bullet1: 'Instant pairing via QR code or 4-character room code',
       bullet2: 'Synchronized voice control & ±10s remote from your phone',
       bullet3: 'Ideal for family documentaries, study sessions & classrooms',
@@ -301,6 +303,10 @@ export default {
       depleted: 'Out of credits',
     },
     settings: {
+      themeLabel: 'Appearance',
+      themeLight: 'Light',
+      themeDark: 'Dark',
+      themeSystem: 'System',
       voiceLabel: 'Assistant voice',
       voiceMale: 'Male',
       voiceFemale: 'Female',
@@ -366,7 +372,7 @@ export default {
   billing: {
     backToVideos: 'Back to my videos',
     currentBalance: 'Current balance: {{credits}} credits (min)',
-    title: 'Top up your Talkiz Video credits',
+    title: 'Top up your Talkiz.TV credits',
     subtitleStrong: '1 credit = 1 minute',
     subtitleAfter: ' of voice conversation with your YouTube videos. Secure payment via Stripe.',
     popular: 'Most popular',

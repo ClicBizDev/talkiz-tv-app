@@ -150,7 +150,7 @@
               variant="flat"
               rounded="pill"
               class="text-none font-weight-bold ml-1 px-2"
-              to="/billing"
+              @click="authStore.openBillingDialog()"
             >
               {{ !authStore.hasCredits ? t('nav.recharge') : '+' }}
             </v-btn>
@@ -182,6 +182,9 @@
 
     <!-- Account Dialog -->
     <AccountDialog v-if="authStore.isAuthenticated" v-model="showAccountDialog" />
+
+    <!-- Billing / Plans Dialog -->
+    <BillingDialog v-if="authStore.isAuthenticated" v-model="authStore.billingDialogOpen" />
 
     <!-- Global Second Screen / TV Pairing Dialog -->
     <v-dialog v-model="showTvDialog" max-width="440" width="calc(100% - 24px)">
@@ -378,6 +381,7 @@ import { useVideosStore } from '../../stores/videos'
 import { setAccessToken } from '../services/api.js'
 import videoService from '../services/video.service.js'
 import AccountDialog from '../components/video/AccountDialog.vue'
+import BillingDialog from '../components/video/BillingDialog.vue'
 import { useTvRemote } from '../composables/useTvRemote.js'
 
 const PENDING_URL_KEY = 'talkiz_pending_youtube_url'

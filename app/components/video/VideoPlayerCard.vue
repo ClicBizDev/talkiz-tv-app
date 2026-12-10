@@ -212,7 +212,7 @@
           class="text-white font-weight-bold"
           rounded="pill"
           elevation="2"
-          to="/billing"
+          @click="authStore.openBillingDialog()"
         >
           <v-icon start>mdi-lightning-bolt</v-icon>
           {{ t('player.topUpCredits') }}

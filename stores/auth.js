@@ -31,6 +31,7 @@ export const useAuthStore = defineStore('auth', {
         isRefreshingCredits: false,
         profileReady: false,
         isVoiceSessionActive: false,
+        billingDialogOpen: false,
     }),
 
     getters: {
@@ -217,12 +218,21 @@ export const useAuthStore = defineStore('auth', {
                 this.savingSettings = false
                 this.profileReady = false
                 this.isVoiceSessionActive = false
+                this.billingDialogOpen = false
                 useQuizMastery().clearAllMastery()
                 setAccessToken('')
             },
 
             setVoiceSessionActive(active) {
                 this.isVoiceSessionActive = !!active
+            },
+
+            openBillingDialog() {
+                this.billingDialogOpen = true
+            },
+
+            closeBillingDialog() {
+                this.billingDialogOpen = false
             },
         },
     })

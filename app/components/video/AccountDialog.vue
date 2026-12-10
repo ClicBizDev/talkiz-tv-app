@@ -450,7 +450,7 @@ const creditChipColor = computed(() => {
 
 const goToBilling = () => {
   dialogModel.value = false
-  navigateTo('/billing')
+  authStore.openBillingDialog()
 }
 
 const handleLogout = async () => {

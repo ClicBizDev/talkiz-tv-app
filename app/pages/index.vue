@@ -484,7 +484,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useVideosStore } from '../../stores/videos'
 import videoService from '../services/video.service.js'
@@ -566,17 +566,44 @@ const getVideoThumbnail = (v) => {
   return id ? `https://img.youtube.com/vi/${id}/mqdefault.jpg` : ''
 }
 
+const scrollToTop = (smooth = true) => {
+  if (typeof window === 'undefined') return
+  try {
+    if (smooth) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
+    } else {
+      window.scrollTo(0, 0)
+      if (document?.documentElement) document.documentElement.scrollTop = 0
+      if (document?.body) document.body.scrollTop = 0
+    }
+  } catch {
+    window.scrollTo(0, 0)
+  }
+}
+
+const ensureTopAfterRender = async () => {
+  await nextTick()
+  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => scrollToTop(false))
+  } else {
+    scrollToTop(false)
+  }
+}
+
 const selectUserVideo = async (v) => {
   if (!v?.proj_uid) return
   clearInfoTimer()
   infoMsg.value = ''
   errorMsg.value = ''
   autoStartAgent.value = false
+  scrollToTop(true)
   await videosStore.selectVideo(v.proj_uid)
+  await ensureTopAfterRender()
 }
 
 const selectSuggestionAsUser = (vid) => {
   if (!vid?.youtubeUrl) return
+  scrollToTop(true)
   youtubeUrl.value = vid.youtubeUrl
   handleAddVideo({ silentIfExisting: true })
 }
@@ -830,6 +857,7 @@ const handleAddVideo = async ({ silentIfExisting = false } = {}) => {
       youtubeUrl.value = ''
       autoStartAgent.value = true
       await videosStore.selectVideo(existing.proj_uid)
+      await ensureTopAfterRender()
       return
     }
   }
@@ -926,6 +954,7 @@ const handleAddVideo = async ({ silentIfExisting = false } = {}) => {
     activeTaskId = null
     activeProjUid = null
     youtubeUrl.value = ''
+    await ensureTopAfterRender()
   } catch (err) {
     if (isUnmounted || cancelledByUser || err?.message === 'Cancelled') return
     stopTimers()

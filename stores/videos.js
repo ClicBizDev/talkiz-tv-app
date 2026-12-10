@@ -3,6 +3,8 @@ import videoService from '../app/services/video.service.js'
 import { useAuthStore } from './auth'
 import { useQuizMastery } from '../app/composables/useQuizMastery.js'
 
+const getLastPlayedVideoKey = (clientUid) => `talkiz_last_played_video_${clientUid || 'anon'}`
+
 export const useVideosStore = defineStore('videos', {
     state: () => ({
         videos: [],
@@ -44,6 +46,24 @@ export const useVideosStore = defineStore('videos', {
             }
         },
 
+        getLastPlayedVideoUid(clientUid) {
+            if (!clientUid || typeof localStorage === 'undefined') return ''
+            try {
+                return localStorage.getItem(getLastPlayedVideoKey(clientUid)) || ''
+            } catch {
+                return ''
+            }
+        },
+
+        setLastPlayedVideoUid(clientUid, projUid) {
+            if (!clientUid || !projUid || typeof localStorage === 'undefined') return
+            try {
+                localStorage.setItem(getLastPlayedVideoKey(clientUid), projUid)
+            } catch {
+                // Ignore storage quota / private mode errors
+            }
+        },
+
         async selectVideo(projUid) {
             if (!projUid) return null
             const authStore = useAuthStore()
@@ -52,6 +72,7 @@ export const useVideosStore = defineStore('videos', {
                 const fullProject = await videoService.getPrivateProject(projUid)
                 if (fullProject && (!authStore.clientUid || fullProject.client_uid === authStore.clientUid)) {
                     this.activeVideo = fullProject
+                    this.setLastPlayedVideoUid(authStore.clientUid || fullProject.client_uid, projUid)
                     useQuizMastery().hydrateFromProjects([fullProject])
                     return fullProject
                 }
@@ -70,6 +91,13 @@ export const useVideosStore = defineStore('videos', {
                 await videoService.removeVideo(clientUid, projUid)
                 this.videos = this.videos.filter((v) => v.proj_uid !== projUid)
                 useQuizMastery().removeProjectMastery(projUid)
+                if (this.getLastPlayedVideoUid(clientUid) === projUid && typeof localStorage !== 'undefined') {
+                    try {
+                        localStorage.removeItem(getLastPlayedVideoKey(clientUid))
+                    } catch {
+                        // Ignore storage errors
+                    }
+                }
                 if (this.activeVideo?.proj_uid === projUid) {
                     this.activeVideo = null
                 }

@@ -224,41 +224,36 @@
                 </div>
               </div>
             </template>
-          </VideoPlayerCard>
-        </div>
 
-        <!-- On narrow screens (< 1024px): show 10 community suggestions underneath My Videos -->
-        <div v-if="recentVideos.length > 0" class="w-100 mt-6 mb-6 d-lg-none" style="max-width: 1180px;">
-          <h2 class="text-subtitle-1 font-weight-bold mb-3 px-1" style="color: #0f172a;">
-            {{ t('home.suggestionsTitle') }}
-          </h2>
-          <v-row dense>
-            <v-col
-              v-for="vid in recentVideos"
-              :key="vid.videoId"
-              cols="12"
-              sm="6"
-              md="4"
-              class="pa-2"
-            >
-              <v-card
-                class="recent-video-card h-100 d-flex flex-column rounded-xl overflow-hidden"
-                elevation="1"
-                @click="selectSuggestionAsUser(vid)"
-              >
-                <div class="recent-thumb-wrapper">
-                  <img :src="vid.thumbnail" :alt="vid.title" loading="lazy" class="recent-thumb-img" />
-                  <div class="recent-play-overlay">
-                    <v-icon color="white" size="34">mdi-play-circle</v-icon>
-                  </div>
+            <template v-if="recentVideos.length > 0" #suggestions>
+              <div class="player-suggestions-section mt-2 mb-6">
+                <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2 mb-3 px-1" style="color: #0f172a;">
+                  <v-icon size="20" color="primary">mdi-compass-outline</v-icon>
+                  <span>{{ t('home.suggestionsTitle') }}</span>
+                </h2>
+                <div class="suggestions-auto-grid">
+                  <v-card
+                    v-for="vid in recentVideos"
+                    :key="vid.videoId"
+                    class="recent-video-card h-100 d-flex flex-column rounded-xl overflow-hidden"
+                    elevation="1"
+                    @click="selectSuggestionAsUser(vid)"
+                  >
+                    <div class="recent-thumb-wrapper">
+                      <img :src="vid.thumbnail" :alt="vid.title" loading="lazy" class="recent-thumb-img" />
+                      <div class="recent-play-overlay">
+                        <v-icon color="white" size="34">mdi-play-circle</v-icon>
+                      </div>
+                    </div>
+                    <div class="pa-3 d-flex flex-column flex-grow-1 justify-space-between">
+                      <div class="recent-video-title font-weight-semibold mb-1">{{ vid.title }}</div>
+                      <div v-if="vid.createdAt" class="text-caption text-grey-darken-1">{{ formatVideoDate(vid.createdAt) }}</div>
+                    </div>
+                  </v-card>
                 </div>
-                <div class="pa-3 d-flex flex-column flex-grow-1 justify-space-between">
-                  <div class="recent-video-title font-weight-semibold mb-1">{{ vid.title }}</div>
-                  <div v-if="vid.createdAt" class="text-caption text-grey-darken-1">{{ formatVideoDate(vid.createdAt) }}</div>
-                </div>
-              </v-card>
-            </v-col>
-          </v-row>
+              </div>
+            </template>
+          </VideoPlayerCard>
         </div>
       </template>
 
@@ -1029,10 +1024,15 @@ onMounted(async () => {
         }
       }
       if (authStore.clientUid) {
-        if (pendingAutoScanUrl) {
-          await videosStore.fetchVideos(authStore.clientUid)
-        } else {
-          videosStore.fetchVideos(authStore.clientUid)
+        await videosStore.fetchVideos(authStore.clientUid)
+        if (!pendingAutoScanUrl && !videosStore.activeVideo && sortedMyVideos.value.length > 0) {
+          const savedUid = videosStore.getLastPlayedVideoUid(authStore.clientUid)
+          const hasSaved = savedUid && videosStore.videos.some((v) => v.proj_uid === savedUid)
+          const initialUid = hasSaved ? savedUid : sortedMyVideos.value[0]?.proj_uid
+          if (initialUid) {
+            autoStartAgent.value = false
+            videosStore.selectVideo(initialUid)
+          }
         }
       }
     }
@@ -1399,6 +1399,12 @@ onUnmounted(() => {
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.suggestions-auto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 12px;
 }
 
 .mastery-thumb-badge {

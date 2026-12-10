@@ -272,6 +272,11 @@
       </div>
     </div>
 
+    <!-- Suggestions Slot (Desktop: center column directly under video | Narrow: bottom under My Videos) -->
+    <div v-if="$slots.suggestions" class="col-suggestions">
+      <slot name="suggestions" />
+    </div>
+
     <!-- RGPD Microphone Consent Modal before first WebRTC / OpenAI activation -->
     <v-dialog v-model="showMicConsentDialog" max-width="440" width="calc(100% - 24px)" persistent>
       <v-card rounded="xl" class="pa-3">
@@ -782,17 +787,25 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
+.col-suggestions {
+  order: 4;
+  min-width: 0;
+}
+
 /* Wide screens (>= 1024px): Full-width & full-height 3 columns */
 @media (min-width: 1024px) {
   .workspace-3col {
     grid-template-columns: 240px minmax(0, 1fr) 350px;
+    grid-template-rows: auto 1fr;
     gap: 16px;
-    align-items: stretch;
+    align-items: start;
     min-height: calc(100vh - 150px);
   }
 
   .col-my-videos {
-    order: 1;
+    order: unset;
+    grid-column: 1;
+    grid-row: 1 / span 2;
     position: sticky;
     top: 76px;
     height: calc(100vh - 150px);
@@ -802,11 +815,22 @@ onBeforeUnmount(() => {
   }
 
   .col-video-player {
-    order: 2;
+    order: unset;
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .col-suggestions {
+    order: unset;
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
   }
 
   .col-talkiz-agent {
-    order: 3;
+    order: unset;
+    grid-column: 3;
+    grid-row: 1 / span 2;
     position: sticky;
     top: 76px;
     height: calc(100vh - 150px);

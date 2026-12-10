@@ -529,6 +529,7 @@ let silentTurnRetryCount = 0
 let lastSentTextTurn = ''
 let explicitThinkingActive = false
 let thinkingBargeInFrames = 0
+let enteredThinkingAtMs = 0
 let turnDisplayedVideoButtons = false
 let turnWasInterrupted = false
 let turnSawControlToken = false
@@ -982,9 +983,9 @@ const buildSystemInstruction = () => {
   const quizRules = `QUIZ / KNOWLEDGE MASTERY MODE (${totalQ}-QUESTION ORAL CHALLENGE):
 - Whenever the user asks to test their knowledge, start a quiz, or when instructed to begin the ${totalQ}-question quiz:
   1. Act as a warm, encouraging coach (not a strict examiner). Conduct a pure natural oral conversation of ${totalQ} progressive open-ended questions asked ONE BY ONE based strictly on the substantive content of the video (early questions: core facts/ideas, middle questions: cause-and-effect/mechanisms/reasoning, Question ${totalQ}: synthesis).
-  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. ${exampleNextNums}${totalQ > 5 ? `, ..., "Question ${totalQ} :"` : ''}) so you and the user always stay in sync. CRITICAL FOR QUESTION ${totalQ}: When asking Question ${totalQ}, STOP SPEAKING IMMEDIATELY after the "?" of Question ${totalQ} and wait silently for the user's spoken answer — NEVER say "Le quiz est terminé", "Quiz terminé" or "The quiz is complete" in the same turn where you ask Question ${totalQ}!
+  2. STRICT TURN-TAKING RULE: Ask ONLY ONE question per turn, then STOP SPEAKING immediately after the "?" and wait silently for the user's spoken answer. NEVER ask multiple questions in one turn, NEVER repeat your question, and NEVER reveal or invent the user's answer before they speak. If the user asks you to repeat or clarify a question (e.g. "tu disais quoi ?", "quel pays ?", "repeat please"), briefly re-state the FULL current question clearly and wait for their answer — NEVER count it as an answer and NEVER skip to the next question. ALWAYS announce the question number explicitly before each question (e.g. ${exampleNextNums}${totalQ > 5 ? `, ..., "Question ${totalQ} :"` : ''}) so you and the user always stay in sync.
   3. ZERO TOOL CALLS DURING QUESTIONS 1 TO ${prevLastQ}: Do NOT call any quiz/tracking tool after questions 1 to ${prevLastQ}. Always start your brief spoken feedback to each answer with a clear natural cue: "Bravo !" / "Exact !" / "Correct !" when accurate, "Presque !" / "En partie !" when incomplete, or "Non, en fait..." / "Ce n'est pas ça..." when incorrect, then ask the next question. NEVER say, pronounce, or mention any video timestamp, timecode, or clock notation (e.g. "(01:53)", "[03:06]", "deux points") out loud during the quiz — keep every feedback and explanation purely natural and spoken. (Exception: ONLY if the user explicitly asks for a hint / "indice", do NOT reveal the answer and call seek_youtube_video(timestamp, label) to show the passage.)
-  4. END OF QUIZ (ONLY IN A SEPARATE TURN AFTER THE USER HAS SPOKEN THEIR ANSWER TO QUESTION ${totalQ}): NEVER conclude the quiz in the same turn you ask Question ${totalQ}. ONLY AFTER the user has actually answered Question ${totalQ}, in ONE single warm spoken reply: (a) first give brief spoken feedback/correction on their answer to Question ${totalQ} ("Bravo ! ..." / "Presque ! ..." / "En fait, ..." without mentioning any timestamp or timecode out loud), AND (b) conclude ONLY with the 2 words "Quiz terminé !" (in French) or "Quiz complete!" (in English) — NEVER add any extra closing sentence, NEVER say timestamps, timecodes, or numeric percentages/scores out loud, and NEVER call any tool.`
+  4. FINAL QUESTION (${totalQ}/${totalQ}): When asking Question ${totalQ}, end your turn immediately at the "?" and wait silently for the user's spoken answer. ONLY AFTER the user has answered Question ${totalQ}, give ONE brief warm feedback sentence on their answer (starting with "Bravo !" / "Presque !" / "Non, en fait...", with NO timestamps and NO numeric score), then STOP SPEAKING immediately — NEVER ask a Question ${totalQ + 1}, NEVER announce a score, and NEVER call any tool. The app displays the final recap card automatically right after your feedback.`
 
   const kbAppendix = useRag.value
     ? `\n- For any question about the video's content, facts, timestamps, or quotes, ALWAYS call search_video_knowledge first before answering.`
@@ -1258,6 +1259,15 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
 registerProcessor('pcm-capture-processor', PcmCaptureProcessor);
 `
 
+const isLikelyIncompleteUserSpeech = (text = '') => {
+  const cleaned = String(text || '')
+    .trim()
+    .replace(/[.!,;:…"'«»()[\]]+$/g, '')
+    .trim()
+  if (!cleaned) return false
+  return /\b(?:savoir|dire|voir|comprendre|demander|conna[îi]tre|vouloir|voudrais|aimerais|euh+|hum+|bah|ben|alors|donc|mais|et|ou|que|qui|quoi|dont|o[ùu]|de|du|des|d['’]|à|au|aux|pour|avec|sans|sur|dans|par|en|si|quand|comment|pourquoi|le|la|les|l['’]|un|une|ce|cet|cette|ces|mon|ma|mes|son|sa|ses|well|um+|uh+|so|and|but|that|which|to|of|for|with|about|know|ask|the|a|an)$/i.test(cleaned)
+}
+
 const handleCapturedPcmChunk = (input) => {
   if (!ws || ws.readyState !== WebSocket.OPEN || isPaused.value || isMuted.value) {
     userAudioLevel.value = 0
@@ -1283,12 +1293,12 @@ const handleCapturedPcmChunk = (input) => {
   } else if (speakerState.value === 'thinking') {
     userAudioLevel.value = 0
     isUserSpeaking.value = false
-    if (!explicitThinkingActive && rms > 0.028) {
+    if (!explicitThinkingActive && Date.now() - enteredThinkingAtMs >= 1500 && rms > 0.045) {
       thinkingBargeInFrames += 1
-      if (thinkingBargeInFrames >= 2) {
+      if (thinkingBargeInFrames >= 4) {
         thinkingBargeInFrames = 0
         userSpokeSinceLastTurn = true
-        speechFramesInTurn = 2
+        speechFramesInTurn = 4
         lastUserSpeechAtMs = Date.now()
         clearIdleSilenceTimer()
         clearThinkingWatchdog()
@@ -1320,6 +1330,11 @@ const handleCapturedPcmChunk = (input) => {
     const speakingNow = rms > 0.024
     isUserSpeaking.value = speakingNow
 
+    const clientEndSilenceMs =
+      !speakingNow && userSpokeSinceLastTurn && isLikelyIncompleteUserSpeech(currentUserTranscript)
+        ? 3300
+        : 2100
+
     if (speakingNow) {
       userSpokeSinceLastTurn = true
       speechFramesInTurn += 1
@@ -1330,7 +1345,7 @@ const handleCapturedPcmChunk = (input) => {
       userSpokeSinceLastTurn &&
       speakerState.value === 'listening' &&
       activePlaybackSources.length === 0 &&
-      Date.now() - lastUserSpeechAtMs >= 1400
+      Date.now() - lastUserSpeechAtMs >= clientEndSilenceMs
     ) {
       if (speechFramesInTurn < 3) {
         userSpokeSinceLastTurn = false
@@ -1351,6 +1366,7 @@ const handleCapturedPcmChunk = (input) => {
       }
       // Show thinking animation while Gemini processes the user's utterance
       hasUserInteractedInSession.value = true
+      enteredThinkingAtMs = Date.now()
       speakerState.value = 'thinking'
       userAudioLevel.value = 0
       isUserSpeaking.value = false
@@ -1442,6 +1458,7 @@ const handleToolCall = async (toolCall) => {
   explicitThinkingActive = true
   thinkingBargeInFrames = 0
   clearIdleSilenceTimer()
+  enteredThinkingAtMs = Date.now()
   speakerState.value = 'thinking'
   armThinkingWatchdog(15000)
   const responses = []
@@ -1632,6 +1649,7 @@ const sendTextTurn = (text) => {
   thinkingBargeInFrames = 0
   userSpokeSinceLastTurn = false
   clearIdleSilenceTimer()
+  enteredThinkingAtMs = Date.now()
   speakerState.value = 'thinking'
   armThinkingWatchdog(10000)
   ws.send(JSON.stringify({
@@ -2009,7 +2027,7 @@ const handleServerMessage = async (rawData) => {
       pendingInitialQuestion = null
       sendTextTurn(q)
     } else {
-      sendTextTurn('Greet the user in 3 words maximum (e.g. "Je vous écoute." in French or "I\'m listening." in English, matching the project language) WITHOUT mentioning or repeating the title of the video.')
+      sendTextTurn('Say ONLY the exact phrase "Je vous écoute." (if French) or "I\'m listening." (if English), matching the project language — no "Bonjour", no extra words, and NEVER mention the video title.')
     }
 
     await startMicCapture()
@@ -2330,6 +2348,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   lastSentTextTurn = ''
   explicitThinkingActive = false
   thinkingBargeInFrames = 0
+  enteredThinkingAtMs = 0
   turnDisplayedVideoButtons = false
   turnWasInterrupted = false
   turnSawControlToken = false
@@ -2380,8 +2399,8 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           },
           realtimeInputConfig: {
             automaticActivityDetection: {
-              endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
-              silenceDurationMs: 1000,
+              endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+              silenceDurationMs: 1700,
             },
           },
           inputAudioTranscription: {},
@@ -2592,6 +2611,7 @@ const cleanupAndPersist = async () => {
   lastSentTextTurn = ''
   explicitThinkingActive = false
   thinkingBargeInFrames = 0
+  enteredThinkingAtMs = 0
   turnDisplayedVideoButtons = false
   turnWasInterrupted = false
   turnSawControlToken = false
@@ -2799,6 +2819,7 @@ const pauseAgent = () => {
   isMuted.value = true
   explicitThinkingActive = false
   thinkingBargeInFrames = 0
+  enteredThinkingAtMs = 0
   speechFramesInTurn = 0
   consecutiveUnansweredAudioEnds = 0
   turnDisplayedVideoButtons = false

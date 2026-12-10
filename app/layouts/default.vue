@@ -165,7 +165,14 @@
             @click="showAccountDialog = true"
           >
             <v-avatar size="32" color="primary">
-              <v-img v-if="authStore.avatarUrl" :src="authStore.avatarUrl" :alt="authStore.fullName" />
+              <img
+                v-if="authStore.avatarUrl && !avatarLoadError"
+                :src="authStore.avatarUrl"
+                :alt="authStore.fullName"
+                referrerpolicy="no-referrer"
+                style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                @error="avatarLoadError = true"
+              />
               <span v-else class="text-caption font-weight-bold text-white">{{ authStore.initials }}</span>
             </v-avatar>
           </v-btn>
@@ -394,8 +401,13 @@ const {
 } = useTvRemote()
 
 const showAccountDialog = ref(false)
+const avatarLoadError = ref(false)
 const signingInGoogle = ref(false)
 const tvCodeInput = ref('')
+
+watch(() => authStore.avatarUrl, () => {
+  avatarLoadError.value = false
+})
 const tvPageUrlDisplay = computed(() =>
   typeof window !== 'undefined' ? `${window.location.host}/tv` : 'talkiz.tv/tv'
 )

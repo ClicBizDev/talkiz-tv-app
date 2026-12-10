@@ -40,7 +40,14 @@
             <!-- Identity -->
             <div class="d-flex align-center ga-3 mb-5 pa-3 rounded-lg" style="background: #f8fafc; border: 1px solid #e2e8f0;">
               <v-avatar size="48" color="primary">
-                <v-img v-if="authStore.avatarUrl" :src="authStore.avatarUrl" :alt="authStore.fullName" />
+                <img
+                  v-if="authStore.avatarUrl && !avatarLoadError"
+                  :src="authStore.avatarUrl"
+                  :alt="authStore.fullName"
+                  referrerpolicy="no-referrer"
+                  style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                  @error="avatarLoadError = true"
+                />
                 <span v-else class="text-h6 font-weight-bold text-white">{{ authStore.initials }}</span>
               </v-avatar>
               <div style="min-width: 0;">
@@ -349,9 +356,14 @@ const videosStore = useVideosStore()
 const { t, locale } = useI18n()
 
 const activeTab = ref('profile')
+const avatarLoadError = ref(false)
 const settingsSaved = ref(false)
 const settingsError = ref('')
 let savedTimer = null
+
+watch(() => authStore.avatarUrl, () => {
+  avatarLoadError.value = false
+})
 
 const showDeleteConfirm = ref(false)
 const deletingAccount = ref(false)

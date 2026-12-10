@@ -295,7 +295,7 @@
     </div>
 
     <!-- Cadre 2 : Conversation en direct (utilisateur / assistant) -->
-    <div class="conversation-panel-card" :style="conversationCardStyle" @click.stop>
+    <div class="conversation-panel-card" :style="conversationCardStyle" @click.stop="showShareMenu = false">
       <div class="conversation-panel-header">
         <div class="conversation-panel-title-wrap">
           <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="#2196F3" aria-hidden="true">
@@ -308,6 +308,33 @@
             {{ conversationStatusLabel }}
           </span>
           <button
+            v-if="hasShareableConversation"
+            type="button"
+            class="conversation-action-btn"
+            :class="{ 'conversation-action-btn--success': copyFeedback }"
+            :title="isFr ? 'Copier la conversation' : 'Copy conversation'"
+            @click.stop="copyConversationText"
+          >
+            <svg v-if="copyFeedback" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+            </svg>
+            <svg v-else xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/>
+            </svg>
+            <span v-if="copyFeedback">{{ isFr ? 'Copié' : 'Copied' }}</span>
+          </button>
+          <button
+            v-if="hasShareableConversation"
+            type="button"
+            class="conversation-action-btn"
+            :title="isFr ? 'Partager la conversation' : 'Share conversation'"
+            @click.stop="shareConversation"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/>
+            </svg>
+          </button>
+          <button
             v-if="!hasSessionStarted && conversationMessages.length > 0"
             type="button"
             class="conversation-clear-btn"
@@ -317,6 +344,23 @@
             ✕
           </button>
         </div>
+      </div>
+
+      <!-- Desktop Share Menu Fallback (when Web Share API is unavailable) -->
+      <div
+        v-if="showShareMenu && hasShareableConversation"
+        class="conversation-share-menu"
+        @click.stop
+      >
+        <button type="button" class="conversation-share-item" @click.stop="shareViaWhatsApp">
+          <span>💬 WhatsApp</span>
+        </button>
+        <button type="button" class="conversation-share-item" @click.stop="shareViaTelegram">
+          <span>✈️ Telegram</span>
+        </button>
+        <button type="button" class="conversation-share-item" @click.stop="copyConversationText(); showShareMenu = false">
+          <span>📋 {{ isFr ? 'Copier le texte' : 'Copy text' }}</span>
+        </button>
       </div>
 
       <div ref="conversationListEl" class="conversation-messages-list">
@@ -446,7 +490,14 @@ const conversationMessages = ref([])
 const liveUserTranscript = ref('')
 const liveAiTranscript = ref('')
 const conversationListEl = ref(null)
+const copyFeedback = ref(false)
+const showShareMenu = ref(false)
+let copyFeedbackTimer = null
 let conversationMsgSeq = 0
+
+const hasShareableConversation = computed(
+  () => conversationMessages.value.length > 0 || Boolean(liveUserTranscript.value) || Boolean(liveAiTranscript.value)
+)
 
 const scrollConversationToBottom = () => {
   nextTick(() => {
@@ -457,8 +508,27 @@ const scrollConversationToBottom = () => {
   })
 }
 
+const extractLeakedPipeLabels = (rawText) => {
+  const noCtrl = String(rawText || '').replace(/<ctrl\d+>/gi, '')
+  const pipeLineRe = /(?:^|\n)\s*([^\n|]{2,90}(?:\|[^\n|]{2,90})+)\s*$/
+  const match = noCtrl.match(pipeLineRe)
+  if (!match) {
+    return { cleanedText: noCtrl.trim(), leakedLabels: [] }
+  }
+  const leakedLabels = match[1]
+    .split('|')
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2 && s.length <= 90)
+  const cleanedText = noCtrl.slice(0, match.index).trim()
+  return { cleanedText, leakedLabels }
+}
+
+const sanitizeAiDisplayText = (rawText) => extractLeakedPipeLabels(rawText).cleanedText
+
 const appendConversationMessage = (role, content, { persist = true } = {}) => {
-  const clean = String(content || '').replace(/<ctrl\d+>/gi, '').trim()
+  const clean = role === 'assistant'
+    ? sanitizeAiDisplayText(content)
+    : String(content || '').replace(/<ctrl\d+>/gi, '').trim()
   if (!clean) return
   if (persist) {
     transcriptEntries.push({ role, content: clean })
@@ -475,6 +545,106 @@ const resetConversationUI = () => {
   conversationMessages.value = []
   liveUserTranscript.value = ''
   liveAiTranscript.value = ''
+  showShareMenu.value = false
+  copyFeedback.value = false
+}
+
+const buildConversationShareText = () => {
+  const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || '').trim()
+  const videoUrl = (props.projectConfig?.proj_youtube_url || '').trim()
+  const lines = []
+  if (title) lines.push(`🎬 ${title}`)
+  if (videoUrl) lines.push(videoUrl)
+  if (lines.length > 0) lines.push('')
+
+  const userLabel = isFr.value ? 'Vous' : 'You'
+  for (const msg of conversationMessages.value) {
+    const speaker = msg.role === 'user' ? userLabel : 'Assistant'
+    lines.push(`${speaker} : ${msg.content}`)
+  }
+  if (liveUserTranscript.value.trim()) {
+    lines.push(`${userLabel} : ${liveUserTranscript.value.trim()}`)
+  }
+  if (liveAiTranscript.value.trim()) {
+    lines.push(`Assistant : ${liveAiTranscript.value.trim()}`)
+  }
+
+  if (quizResult.value) {
+    lines.push('')
+    lines.push(
+      isFr.value
+        ? `🎯 Score Quiz : ${quizResult.value.score}% (${quizResult.value.tier?.label || ''})`
+        : `🎯 Quiz Score: ${quizResult.value.score}% (${quizResult.value.tier?.label || ''})`
+    )
+  }
+
+  lines.push('')
+  lines.push('— Via Talkiz.tv (https://talkiz.tv)')
+  return lines.join('\n')
+}
+
+const copyTextToClipboard = async (text) => {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  if (typeof document !== 'undefined') {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+}
+
+const copyConversationText = async () => {
+  if (!hasShareableConversation.value) return
+  try {
+    await copyTextToClipboard(buildConversationShareText())
+    copyFeedback.value = true
+    if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer)
+    copyFeedbackTimer = setTimeout(() => {
+      copyFeedback.value = false
+      copyFeedbackTimer = null
+    }, 2200)
+  } catch (err) {
+    console.warn('[GeminiLive] Copy failed:', err)
+  }
+}
+
+const shareConversation = async () => {
+  if (!hasShareableConversation.value) return
+  const text = buildConversationShareText()
+  const title = (props.projectConfig?.proj_youtube_title || props.projectConfig?.proj_name || 'Talkiz.tv').trim()
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, text })
+      showShareMenu.value = false
+      return
+    } catch (err) {
+      if (err?.name === 'AbortError') return
+    }
+  }
+  showShareMenu.value = !showShareMenu.value
+}
+
+const shareViaWhatsApp = () => {
+  if (typeof window === 'undefined') return
+  const url = `https://wa.me/?text=${encodeURIComponent(buildConversationShareText())}`
+  window.open(url, '_blank', 'noopener,noreferrer')
+  showShareMenu.value = false
+}
+
+const shareViaTelegram = () => {
+  if (typeof window === 'undefined') return
+  const videoUrl = props.projectConfig?.proj_youtube_url || 'https://talkiz.tv'
+  const url = `https://t.me/share/url?url=${encodeURIComponent(videoUrl)}&text=${encodeURIComponent(buildConversationShareText())}`
+  window.open(url, '_blank', 'noopener,noreferrer')
+  showShareMenu.value = false
 }
 
 const conversationStatusLabel = computed(() => {
@@ -631,6 +801,9 @@ let turnHadToolCall = false
 let silentTurnRetryCount = 0
 let lastSentTextTurn = ''
 let disableThinkingConfigFallback = false
+let disableGoogleSearchFallback = false
+let pendingReconnectUserQuestion = ''
+let reconnectDelayTimer = null
 let emptyTurnReconnectCount = 0
 let explicitThinkingActive = false
 let thinkingBargeInFrames = 0
@@ -1163,7 +1336,7 @@ CONVERSATION CLOSING & NO-FILLER RULES (CRITICAL):
     prompt += `
 VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 - FULL-VIDEO SCAN RULE: Most YouTube videos begin with a short intro or table of contents (e.g. first 0:00–0:45) that merely previews or lists the topics. NEVER point to the intro/teaser timestamps when the user asks for the passages, steps, tricks, or sections! ALWAYS read through the ENTIRE transcript/knowledge base to the very end to find the ACTUAL timestamps where each topic is fully developed, demonstrated, or explained.
-- CLICKABLE BUTTONS RULE: Whenever you identify one or more relevant moments/sections in the video (e.g. the 3 tricks, the 3 topics, a specific explanation), when useful for jumping to specific video passages, call display_video_buttons(timestamps, labels) with exact MM:SS timestamps verbatim from the transcript (e.g. timestamps="02:15, 05:40", NEVER converting to seconds) and short natural titles separated by " | " (in the user's language, e.g. labels="La pièce qui traverse le verre | Le foulard rouge", NEVER a timestamp like "Watch at 02:15"), and ALWAYS deliver a clear spoken answer. NEVER repeat your closing sentence or question after calling display_video_buttons.
+- CLICKABLE BUTTONS RULE: Whenever you identify one or more relevant moments/sections in the video (e.g. the 3 tricks, the 3 topics, a specific explanation), when useful for jumping to specific video passages, call display_video_buttons(timestamps, labels) with exact MM:SS timestamps verbatim from the transcript (e.g. timestamps="02:15, 05:40", NEVER converting to seconds) and short natural titles separated by " | " (in the user's language, e.g. labels="La pièce qui traverse le verre | Le foulard rouge", NEVER a timestamp like "Watch at 02:15"), and ALWAYS deliver a clear spoken answer. NEVER repeat your closing sentence or question after calling display_video_buttons. NEVER speak, read aloud, or write pipe-separated ("|") labels or tool arguments in your spoken answer — pass them ONLY inside the display_video_buttons tool call.
 - DIRECT PLAYBACK RULE: Whenever the user explicitly asks to watch, play, show, or jump to a specific moment in the video, call seek_youtube_video(timestamp, label) with the ACTUAL development MM:SS timestamp copied verbatim from the transcript (not the intro) and give an ultra-short 2-word confirmation (e.g. "C'est parti." in French or "Playing it." in English) — the video will start automatically right after you finish speaking.`
   }
 
@@ -1241,10 +1414,14 @@ const buildToolDeclarations = () => {
     decls.push(seekYoutubeDecl)
   }
 
-  return [
-    { googleSearch: {} },
-    { functionDeclarations: decls },
-  ]
+  const tools = []
+  if (!disableGoogleSearchFallback) {
+    tools.push({ googleSearch: {} })
+  }
+  if (decls.length > 0) {
+    tools.push({ functionDeclarations: decls })
+  }
+  return tools.length > 0 ? tools : undefined
 }
 
 // ── PCM Encoding / Decoding Helpers ────────────────────────────────────────
@@ -2261,7 +2438,7 @@ const handleServerMessage = async (rawData) => {
     if (cleanedOut.length > 0) {
       turnWasInterrupted = false
       currentAiTranscript += cleanedOut
-      liveAiTranscript.value = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
+      liveAiTranscript.value = sanitizeAiDisplayText(currentAiTranscript)
       scrollConversationToBottom()
       if (!quizActive.value) {
         activateVoiceTriggeredQuizIfNeeded(currentUserTranscript, currentAiTranscript)
@@ -2392,6 +2569,7 @@ const handleServerMessage = async (rawData) => {
     if (hadAudio || lastAiText) {
       silentTurnRetryCount = 0
       lastSentTextTurn = ''
+      pendingReconnectUserQuestion = ''
       emptyTurnReconnectCount = 0
     } else if (hadTool) {
       silentTurnRetryCount = 0
@@ -2422,12 +2600,21 @@ const handleServerMessage = async (rawData) => {
       quizJustActivatedThisTurn = false
     }
     if (lastAiText) {
-      devLog('🤖 AI:', lastAiText)
-      appendConversationMessage('assistant', lastAiText)
+      const { cleanedText: cleanAiText, leakedLabels } = extractLeakedPipeLabels(lastAiText)
+      devLog('🤖 AI:', cleanAiText || lastAiText)
+      appendConversationMessage('assistant', cleanAiText || lastAiText)
       currentAiTranscript = ''
       liveAiTranscript.value = ''
-      // Always extract any spoken timestamps into clickable jump buttons
+      // Always extract any spoken timestamps (or rescued pipe-separated labels) into clickable jump buttons
       if (props.hasEmbeddedYoutubePlayer && !quizActive.value) {
+        if (!displayedButtonsThisTurn && leakedLabels.length > 0) {
+          for (const lbl of leakedLabels) {
+            const matchedSec = findBestTimestampFromKb(lbl)
+            if (matchedSec !== null) {
+              addTimestampAction(matchedSec, lbl)
+            }
+          }
+        }
         const detected = extractTimestampsFromText(lastAiText)
         if (!displayedButtonsThisTurn) {
           for (const sec of detected) {
@@ -2664,6 +2851,11 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         quizReconnectAttempts < 2
       ) {
         quizReconnectAttempts += 1
+        if (evt.code === 1011) {
+          disableThinkingConfigFallback = true
+          if (quizReconnectAttempts >= 2) disableGoogleSearchFallback = true
+        }
+        const reconnectDelayMs = evt.code === 1011 ? (quizReconnectAttempts === 1 ? 900 : 2000) : 0
         if (quizSteps.value[quizAnsweredCount.value]?.status === 'answered') {
           const resetSteps = [...quizSteps.value]
           resetSteps[quizAnsweredCount.value] = { ...resetSteps[quizAnsweredCount.value], status: 'pending' }
@@ -2671,7 +2863,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         }
         const nextQ = Math.min(activeQuizTotal.value, quizAnsweredCount.value + 1)
         const resumePrompt = buildQuizResumePrompt(nextQ, true)
-        devLog(`🔄 Auto-reconnecting quiz at Question ${nextQ}/${activeQuizTotal.value}...`)
+        devLog(`🔄 Auto-reconnecting quiz at Question ${nextQ}/${activeQuizTotal.value}${reconnectDelayMs ? ` in ${reconnectDelayMs}ms` : ''}...`)
         stopScheduledAudio()
         currentUserTranscript = ''
         currentAiTranscript = ''
@@ -2679,8 +2871,19 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         liveAiTranscript.value = ''
         pendingQuizUserAnswer = ''
         ws = null
-        bannerState.value = 'initial'
-        startSession(resumePrompt)
+        if (reconnectDelayMs > 0) {
+          bannerState.value = 'connecting'
+          if (reconnectDelayTimer) clearTimeout(reconnectDelayTimer)
+          reconnectDelayTimer = setTimeout(() => {
+            reconnectDelayTimer = null
+            if (sessionId !== activeSessionId) return
+            bannerState.value = 'initial'
+            startSession(resumePrompt)
+          }, reconnectDelayMs)
+        } else {
+          bannerState.value = 'initial'
+          startSession(resumePrompt)
+        }
         return
       }
       if (
@@ -2694,15 +2897,24 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         normalReconnectAttempts < 2
       ) {
         normalReconnectAttempts += 1
+        if (evt.code === 1011) {
+          disableThinkingConfigFallback = true
+          if (normalReconnectAttempts >= 2) disableGoogleSearchFallback = true
+        }
+        const reconnectDelayMs = evt.code === 1011 ? (normalReconnectAttempts === 1 ? 900 : 2000) : 0
+        const questionToReplay = flushedUser || pendingReconnectUserQuestion
+        if (questionToReplay) {
+          pendingReconnectUserQuestion = questionToReplay
+        }
         let resumePrompt = null
-        if (flushedUser) {
+        if (questionToReplay) {
           resumePrompt = isFr.value
-            ? `L'utilisateur vient de te poser cette question : "${flushedUser}". Réponds directement et de façon concise en te basant sur la vidéo, SANS dire bonjour à nouveau.`
-            : `The user just asked: "${flushedUser}". Answer directly and concisely based on the video WITHOUT greeting again.`
+            ? `L'utilisateur vient de te poser cette question : "${questionToReplay}". Réponds directement et de façon concise en te basant sur la vidéo, SANS dire bonjour à nouveau.`
+            : `The user just asked: "${questionToReplay}". Answer directly and concisely based on the video WITHOUT greeting again.`
         } else if (lastInitialQuestion && transcriptEntries.length === 0) {
           resumePrompt = lastInitialQuestion
         }
-        devLog(`🔄 Auto-reconnecting voice session after code=${evt.code}${flushedUser ? ' (replaying user question)' : ''}...`)
+        devLog(`🔄 Auto-reconnecting voice session after code=${evt.code}${questionToReplay ? ' (replaying user question)' : ''}${reconnectDelayMs ? ` in ${reconnectDelayMs}ms` : ''}...`)
         stopScheduledAudio()
         currentUserTranscript = ''
         currentAiTranscript = ''
@@ -2710,11 +2922,27 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         liveAiTranscript.value = ''
         pendingQuizUserAnswer = ''
         ws = null
-        bannerState.value = 'initial'
-        startSession(resumePrompt)
+        if (reconnectDelayMs > 0) {
+          bannerState.value = 'connecting'
+          if (reconnectDelayTimer) clearTimeout(reconnectDelayTimer)
+          reconnectDelayTimer = setTimeout(() => {
+            reconnectDelayTimer = null
+            if (sessionId !== activeSessionId) return
+            bannerState.value = 'initial'
+            startSession(resumePrompt)
+          }, reconnectDelayMs)
+        } else {
+          bannerState.value = 'initial'
+          startSession(resumePrompt)
+        }
         return
       }
       if (bannerState.value === 'conversation' || bannerState.value === 'connecting') {
+        if (evt?.code === 1011 && !pendingEndConversation) {
+          errorMessage.value = isFr.value
+            ? 'Erreur temporaire du serveur vocal Google (1011). Cliquez sur le micro pour reprendre.'
+            : 'Temporary Google voice server error (1011). Click the mic to resume.'
+        }
         if (quizActive.value && !quizResult.value && quizAnsweredCount.value >= 1) {
           await resolveMissingQuizTimestamps()
           finalizeQuizFromLocalSteps(
@@ -2743,6 +2971,11 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
 const cleanupAndPersist = async () => {
   clearThinkingWatchdog()
   clearIdleSilenceTimer()
+  if (reconnectDelayTimer) {
+    clearTimeout(reconnectDelayTimer)
+    reconnectDelayTimer = null
+  }
+  pendingReconnectUserQuestion = ''
   pendingEndConversation = false
   turnCompletedForPendingEnd = false
   if (pendingEndFallbackTimer) {
@@ -2884,6 +3117,7 @@ const handleBannerClick = () => {
     resetConversationUI()
     activeQuestionText.value = ''
     quizResult.value = null
+    pendingReconnectUserQuestion = ''
     normalReconnectAttempts = 0
     zombieReconnectAttempts = 0
     emptyTurnReconnectCount = 0
@@ -2900,6 +3134,7 @@ const handleSuggestedQuestion = (q) => {
   }
   quizResult.value = null
   quizActive.value = false
+  pendingReconnectUserQuestion = ''
   normalReconnectAttempts = 0
   zombieReconnectAttempts = 0
   emptyTurnReconnectCount = 0
@@ -2946,6 +3181,7 @@ const startQuizSession = () => {
   activeQuestionText.value = ''
   hasUserInteractedInSession.value = true
   pendingQuizUserAnswer = ''
+  pendingReconnectUserQuestion = ''
   quizSteps.value = createEmptyQuizSteps(totalQ)
   quizAnsweredCount.value = 0
   quizReconnectAttempts = 0
@@ -3111,6 +3347,11 @@ onBeforeUnmount(() => {
   if (pulseInterval) clearInterval(pulseInterval)
   if (pulseResetTimer) clearTimeout(pulseResetTimer)
   if (pendingSeekFallbackTimer) clearInterval(pendingSeekFallbackTimer)
+  if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer)
+  if (reconnectDelayTimer) {
+    clearTimeout(reconnectDelayTimer)
+    reconnectDelayTimer = null
+  }
   if (ws || captureStream || playbackContext) {
     cleanupAndPersist()
   }
@@ -3549,6 +3790,7 @@ defineExpose({
 
 /* ── Dedicated Conversation Card ─────────────────────────────────────────── */
 .conversation-panel-card {
+  position: relative;
   flex: 1 1 auto;
   min-height: 180px;
   display: flex;
@@ -3584,7 +3826,74 @@ defineExpose({
 .conversation-panel-header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.conversation-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.conversation-action-btn:hover {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.conversation-action-btn--success {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.conversation-share-menu {
+  position: absolute;
+  top: 40px;
+  right: 10px;
+  z-index: 25;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+  padding: 4px;
+  min-width: 165px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.conversation-share-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #0f172a;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.conversation-share-item:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
 }
 
 .conversation-status-pill {

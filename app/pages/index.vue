@@ -262,78 +262,63 @@
         </div>
       </template>
 
-      <!-- 3. AUTHENTICATED USER HOMEPAGE (Row 1: 4 last watched | Row 2: 10 community suggestions) -->
-      <div v-else class="w-100" style="max-width: 1180px;">
-        <!-- Row 1: User's videos -->
-        <div v-if="videosStore.videos.length > 0" class="mb-8">
-          <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-3 px-1">
-            <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2" style="color: #0f172a;">
-              <v-icon size="20" color="primary">mdi-history</v-icon>
-              <span>{{ t('home.myRecentVideosTitle') }}</span>
-            </h2>
-            <v-btn
-              v-if="videosStore.videos.length > 4 && !myVideosSearch.trim()"
-              variant="text"
-              color="primary"
-              size="small"
-              class="text-none font-weight-semibold"
-              @click="showAllMyVideos = !showAllMyVideos"
-            >
-              {{ showAllMyVideos ? t('common.close') : t('home.viewAllVideos', { count: videosStore.videos.length }) }}
-              <v-icon end size="16">{{ showAllMyVideos ? 'mdi-chevron-up' : 'mdi-chevron-right' }}</v-icon>
-            </v-btn>
-          </div>
+      <!-- 3. AUTHENTICATED USER HOMEPAGE -->
+      <div v-else-if="videosStore.videos.length > 0" class="home-workspace-2col w-100">
+        <!-- Left column: My Videos sorted newest-first -->
+        <div class="home-col-my-videos">
+          <div class="my-videos-sidebar rounded-xl pa-3">
+            <div class="d-flex align-center justify-space-between mb-3 px-1">
+              <div class="d-flex align-center ga-2">
+                <v-icon size="18" color="primary">mdi-playlist-play</v-icon>
+                <span class="text-subtitle-2 font-weight-bold" style="color: #0f172a;">
+                  {{ t('nav.myVideos') }}
+                </span>
+                <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+                  {{ videosStore.videos.length }}
+                </v-chip>
+              </div>
+            </div>
 
-          <div class="my-videos-search-wrap my-videos-search-wrap--home mb-3 mx-1">
-            <v-icon size="17" class="my-videos-search-icon">mdi-magnify</v-icon>
-            <input
-              v-model="myVideosSearch"
-              type="text"
-              :placeholder="t('drawer.searchPlaceholder')"
-              class="my-videos-search-input"
-            />
-            <button
-              v-if="myVideosSearch"
-              type="button"
-              class="my-videos-search-clear"
-              :title="t('common.clear')"
-              @click="myVideosSearch = ''"
-            >
-              ✕
-            </button>
-          </div>
+            <div class="my-videos-search-wrap mb-3">
+              <v-icon size="16" class="my-videos-search-icon">mdi-magnify</v-icon>
+              <input
+                v-model="myVideosSearch"
+                type="text"
+                :placeholder="t('drawer.searchPlaceholder')"
+                class="my-videos-search-input"
+              />
+              <button
+                v-if="myVideosSearch"
+                type="button"
+                class="my-videos-search-clear"
+                :title="t('common.clear')"
+                @click="myVideosSearch = ''"
+              >
+                ✕
+              </button>
+            </div>
 
-          <div v-if="myRecentVideos.length === 0 && myVideosSearch.trim()" class="text-body-2 text-grey-darken-1 text-center py-4">
-            {{ t('drawer.emptySearch') }}
-          </div>
+            <div v-if="filteredMyVideos.length === 0" class="text-caption text-grey text-center py-4">
+              {{ t('drawer.emptySearch') }}
+            </div>
 
-          <v-row v-else dense>
-            <v-col
-              v-for="v in myRecentVideos"
-              :key="v.proj_uid"
-              cols="12"
-              sm="6"
-              md="3"
-              class="pa-2"
-            >
-              <v-card
-                class="recent-video-card h-100 d-flex flex-column rounded-xl overflow-hidden"
-                elevation="1"
+            <div v-else class="my-videos-list">
+              <div
+                v-for="v in filteredMyVideos"
+                :key="v.proj_uid"
+                class="sidebar-video-item"
                 @click="selectUserVideo(v)"
               >
-                <div class="recent-thumb-wrapper">
+                <div class="sidebar-thumb-box">
                   <img
                     v-if="getVideoThumbnail(v)"
                     :src="getVideoThumbnail(v)"
                     :alt="v.proj_youtube_title || v.proj_name"
                     loading="lazy"
-                    class="recent-thumb-img"
+                    class="sidebar-thumb-img"
                   />
-                  <div v-else class="d-flex align-center justify-center h-100 w-100">
-                    <v-icon color="white" size="36">mdi-play-circle-outline</v-icon>
-                  </div>
-                  <div class="recent-play-overlay">
-                    <v-icon color="white" size="34">mdi-play-circle</v-icon>
+                  <div v-else class="sidebar-thumb-fallback">
+                    <v-icon size="20" color="white">mdi-play</v-icon>
                   </div>
                   <button
                     type="button"
@@ -341,7 +326,7 @@
                     :title="t('drawer.deleteTooltip')"
                     @click.stop="confirmDeleteVideo(v)"
                   >
-                    <v-icon size="16" color="white">mdi-delete-outline</v-icon>
+                    <v-icon size="15" color="white">mdi-delete-outline</v-icon>
                   </button>
                   <span
                     v-if="getProjectMastery(v.proj_uid, locale === 'fr')"
@@ -352,18 +337,79 @@
                     {{ getProjectMastery(v.proj_uid, locale === 'fr').bestTier.icon }} {{ getProjectMastery(v.proj_uid, locale === 'fr').bestScore }}%
                   </span>
                 </div>
-                <div class="pa-3 d-flex flex-column flex-grow-1 justify-space-between">
-                  <div class="recent-video-title font-weight-semibold">
-                    {{ v.proj_youtube_title || v.proj_name || 'YouTube Video' }}
-                  </div>
+                <div class="sidebar-video-title">
+                  {{ v.proj_youtube_title || v.proj_name || 'YouTube Video' }}
                 </div>
-              </v-card>
-            </v-col>
-          </v-row>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <!-- Empty welcome prompt if user has no videos yet -->
-        <div v-else class="d-flex flex-column align-center text-center my-6 px-3">
+        <!-- Right column: Community suggestions (or compact welcome hint) -->
+        <div class="home-col-main">
+          <div v-if="recentVideos.length > 0" class="mb-8">
+            <div class="d-flex align-center justify-space-between mb-3 px-1">
+              <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2" style="color: #0f172a;">
+                <v-icon size="20" color="primary">mdi-compass-outline</v-icon>
+                <span>{{ t('home.suggestionsTitle') }}</span>
+              </h2>
+            </div>
+
+            <v-row dense>
+              <v-col
+                v-for="vid in recentVideos"
+                :key="vid.videoId"
+                cols="12"
+                sm="6"
+                md="4"
+                lg="4"
+                xl="3"
+                class="pa-2"
+              >
+                <v-card
+                  class="recent-video-card h-100 d-flex flex-column rounded-xl overflow-hidden"
+                  elevation="1"
+                  @click="selectSuggestionAsUser(vid)"
+                >
+                  <div class="recent-thumb-wrapper">
+                    <img
+                      :src="vid.thumbnail"
+                      :alt="vid.title"
+                      loading="lazy"
+                      class="recent-thumb-img"
+                    />
+                    <div class="recent-play-overlay">
+                      <v-icon color="white" size="34">mdi-play-circle</v-icon>
+                    </div>
+                  </div>
+                  <div class="pa-3 d-flex flex-column flex-grow-1 justify-space-between">
+                    <div class="recent-video-title font-weight-semibold mb-2">
+                      {{ vid.title }}
+                    </div>
+                    <div v-if="vid.createdAt" class="text-caption text-grey-darken-1">
+                      {{ formatVideoDate(vid.createdAt) }}
+                    </div>
+                  </div>
+                </v-card>
+              </v-col>
+            </v-row>
+          </div>
+
+          <div v-else class="d-flex flex-column align-center text-center my-8 px-3">
+            <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: #0f172a;">
+              {{ t('home.welcomeTitle') }}
+            </h1>
+            <p class="text-body-2 text-grey-darken-2 mb-0" style="max-width: 520px; line-height: 1.55;">
+              {{ t('home.welcomeSubtitleBefore') }}
+              <span class="inline-plus-btn" aria-hidden="true">+</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty account (0 videos): centered welcome prompt + community suggestions -->
+      <div v-else class="w-100" style="max-width: 1180px;">
+        <div class="d-flex flex-column align-center text-center my-6 px-3">
           <h1 class="text-h5 text-sm-h4 font-weight-bold mb-2" style="color: #0f172a;">
             {{ t('home.welcomeTitle') }}
           </h1>
@@ -373,7 +419,6 @@
           </p>
         </div>
 
-        <!-- Row 2: 10 suggestions from other users -->
         <div v-if="recentVideos.length > 0" class="mb-8">
           <div class="d-flex align-center justify-space-between mb-3 px-1">
             <h2 class="text-subtitle-1 font-weight-bold d-flex align-center ga-2" style="color: #0f172a;">
@@ -469,7 +514,6 @@ const deleteDialog = ref(false)
 const videoToDelete = ref(null)
 const deletingVideo = ref(false)
 const myVideosSearch = ref('')
-const showAllMyVideos = ref(false)
 
 const confirmDeleteVideo = (v) => {
   videoToDelete.value = v
@@ -505,19 +549,21 @@ const recentVideos = computed(() => {
   return videosStore.recentVideos.filter((vid) => !userYoutubeIds.value.has(vid?.videoId))
 })
 
-const filteredMyVideos = computed(() => {
-  const q = myVideosSearch.value.trim().toLowerCase()
-  if (!q) return videosStore.videos
-  return videosStore.videos.filter((v) => {
-    const title = (v?.proj_youtube_title || v?.proj_name || '').toLowerCase()
-    return title.includes(q)
+const sortedMyVideos = computed(() => {
+  return [...videosStore.videos].sort((a, b) => {
+    const tA = Date.parse(a?.proj_updated_date || a?.proj_created_date || 0) || 0
+    const tB = Date.parse(b?.proj_updated_date || b?.proj_created_date || 0) || 0
+    return tB - tA
   })
 })
 
-const myRecentVideos = computed(() => {
-  if (myVideosSearch.value.trim()) return filteredMyVideos.value
-  if (showAllMyVideos.value) return videosStore.videos
-  return videosStore.videos.slice(0, 4)
+const filteredMyVideos = computed(() => {
+  const q = myVideosSearch.value.trim().toLowerCase()
+  if (!q) return sortedMyVideos.value
+  return sortedMyVideos.value.filter((v) => {
+    const title = (v?.proj_youtube_title || v?.proj_name || '').toLowerCase()
+    return title.includes(q)
+  })
 })
 
 const getVideoThumbnail = (v) => {
@@ -860,6 +906,24 @@ const handleAddVideo = async ({ silentIfExisting = false } = {}) => {
       videosStore.fetchVideos(clientUid),
       videosStore.selectVideo(projUid),
     ])
+    if (
+      videosStore.activeVideo?.proj_uid === projUid &&
+      !videosStore.videos.some((v) => v.proj_uid === projUid)
+    ) {
+      videosStore.videos = [
+        {
+          id: projUid,
+          proj_uid: projUid,
+          proj_slug: videosStore.activeVideo.proj_slug,
+          proj_name: videosStore.activeVideo.proj_name,
+          proj_youtube_video_id: videosStore.activeVideo.proj_youtube_video_id,
+          proj_youtube_url: videosStore.activeVideo.proj_youtube_url,
+          proj_youtube_title: videosStore.activeVideo.proj_youtube_title || videosStore.activeVideo.proj_name,
+          proj_updated_date: videosStore.activeVideo.proj_updated_date || new Date().toISOString(),
+        },
+        ...videosStore.videos,
+      ]
+    }
 
     stopTimers()
     processing.value = false
@@ -877,7 +941,7 @@ const handleAddVideo = async ({ silentIfExisting = false } = {}) => {
 
     const errCode = err?.response?.data?.code
     const errMsg = err?.response?.data?.message || err?.message || ''
-    if (createdProjUid && (errCode === 'EMBED_DISABLED' || err?.response?.status === 403)) {
+    if (createdProjUid) {
       videoService.removeVideo(clientUid, createdProjUid).catch(() => {})
     }
 
@@ -1137,6 +1201,45 @@ onUnmounted(() => {
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.home-workspace-2col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  width: 100%;
+  max-width: 100%;
+}
+
+.home-col-my-videos {
+  min-width: 0;
+}
+
+.home-col-main {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .home-workspace-2col {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .home-col-my-videos {
+    position: sticky;
+    top: 76px;
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 1360px) {
+  .home-workspace-2col {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 22px;
+  }
 }
 
 .my-videos-sidebar {

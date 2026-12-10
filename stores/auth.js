@@ -2,7 +2,14 @@ import { defineStore } from 'pinia'
 import videoService from '../app/services/video.service.js'
 import { setAccessToken } from '../app/services/api.js'
 import { useQuizMastery } from '../app/composables/useQuizMastery.js'
-import { DEFAULT_GEMINI_VOICE, DEFAULT_QUIZ_QUESTIONS, MIN_QUIZ_QUESTIONS, MAX_QUIZ_QUESTIONS, FREE_MAX_VIDEOS } from '../app/constants/geminiVoices.js'
+import {
+    DEFAULT_GEMINI_VOICE,
+    DEFAULT_QUIZ_QUESTIONS,
+    MIN_QUIZ_QUESTIONS,
+    MAX_QUIZ_QUESTIONS,
+    FREE_MAX_VIDEOS,
+    normalizeGeminiVoice,
+} from '../app/constants/geminiVoices.js'
 
 const getLocalSettingsKey = (clientUid) => `talkiz_user_settings_${clientUid || 'anon'}`
 
@@ -143,7 +150,7 @@ export const useAuthStore = defineStore('auth', {
                             try {
                                 const raw = localStorage.getItem(getLocalSettingsKey(this.clientUid))
                                 const local = raw ? JSON.parse(raw) : null
-                                if (local?.voice) this.voicePreference = local.voice
+                                this.voicePreference = local?.voice ? normalizeGeminiVoice(local.voice) : DEFAULT_GEMINI_VOICE
                                 if (local?.quizQuestions) {
                                     this.quizQuestionCount = Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, Math.round(Number(local.quizQuestions) || DEFAULT_QUIZ_QUESTIONS)))
                                 }
@@ -152,7 +159,7 @@ export const useAuthStore = defineStore('auth', {
                                 // Ignore malformed local fallback
                             }
                         }
-                        if (res.voice) this.voicePreference = res.voice
+                        this.voicePreference = normalizeGeminiVoice(res.voice)
                         if (res.quizQuestions !== undefined) {
                             this.quizQuestionCount = Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, Math.round(Number(res.quizQuestions) || DEFAULT_QUIZ_QUESTIONS)))
                         }
@@ -163,7 +170,7 @@ export const useAuthStore = defineStore('auth', {
             },
 
             async saveUserSettings({ voice, quizQuestions }) {
-                const nextVoice = voice !== undefined ? voice : this.voicePreference
+                const nextVoice = normalizeGeminiVoice(voice !== undefined ? voice : this.voicePreference)
                 const nextQuizCount = quizQuestions !== undefined
                     ? Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, Math.round(Number(quizQuestions) || DEFAULT_QUIZ_QUESTIONS)))
                     : this.quizQuestionCount

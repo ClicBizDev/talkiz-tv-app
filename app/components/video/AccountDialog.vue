@@ -164,31 +164,37 @@
 
         <!-- ==================== TAB 2 : PARAMÈTRES ==================== -->
         <div v-else>
-            <!-- Voice Selection -->
+            <!-- Voice Selection (Binary: Homme / Femme) -->
             <div class="mb-4">
-              <div class="d-flex align-center justify-space-between mb-1">
-                <label class="text-body-2 font-weight-bold" style="color: #0f172a;">
-                  {{ t('account.settings.voiceLabel') }}
-                </label>
-                <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-semibold">
-                  {{ t('account.settings.voiceCountHint', { count: GEMINI_VOICES_CATALOG.length }) }}
-                </v-chip>
+              <label class="text-body-2 font-weight-bold d-block mb-2" style="color: #0f172a;">
+                {{ t('account.settings.voiceLabel') }}
+              </label>
+              <div class="voice-gender-toggle" role="radiogroup" :aria-label="t('account.settings.voiceLabel')">
+                <button
+                  type="button"
+                  role="radio"
+                  class="voice-gender-btn"
+                  :class="{ 'voice-gender-btn--active': selectedVoice === MALE_GEMINI_VOICE }"
+                  :aria-checked="selectedVoice === MALE_GEMINI_VOICE"
+                  :disabled="authStore.savingSettings"
+                  @click="onVoiceChange(MALE_GEMINI_VOICE)"
+                >
+                  <v-icon size="18">mdi-face-man-outline</v-icon>
+                  <span>{{ t('account.settings.voiceMale') }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  class="voice-gender-btn"
+                  :class="{ 'voice-gender-btn--active': selectedVoice === FEMALE_GEMINI_VOICE }"
+                  :aria-checked="selectedVoice === FEMALE_GEMINI_VOICE"
+                  :disabled="authStore.savingSettings"
+                  @click="onVoiceChange(FEMALE_GEMINI_VOICE)"
+                >
+                  <v-icon size="18">mdi-face-woman-outline</v-icon>
+                  <span>{{ t('account.settings.voiceFemale') }}</span>
+                </button>
               </div>
-              <v-select
-                :model-value="authStore.voicePreference"
-                :items="voiceItems"
-                item-title="label"
-                item-value="id"
-                variant="outlined"
-                density="comfortable"
-                hide-details
-                :disabled="authStore.savingSettings"
-                @update:model-value="onVoiceChange"
-              >
-                <template #prepend-inner>
-                  <v-icon size="18" color="primary">mdi-account-voice</v-icon>
-                </template>
-              </v-select>
             </div>
 
             <!-- Quiz Question Count (3..10) -->
@@ -334,8 +340,9 @@ import { useAuthStore } from '../../../stores/auth'
 import { useVideosStore } from '../../../stores/videos'
 import videoService from '../../services/video.service.js'
 import {
-  GEMINI_VOICES_CATALOG,
-  DEFAULT_GEMINI_VOICE,
+  MALE_GEMINI_VOICE,
+  FEMALE_GEMINI_VOICE,
+  normalizeGeminiVoice,
   DEFAULT_QUIZ_QUESTIONS,
   MIN_QUIZ_QUESTIONS,
   MAX_QUIZ_QUESTIONS,
@@ -353,7 +360,7 @@ const emit = defineEmits(['update:modelValue'])
 const supabase = useSupabaseClient()
 const authStore = useAuthStore()
 const videosStore = useVideosStore()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const activeTab = ref('profile')
 const avatarLoadError = ref(false)
@@ -386,17 +393,7 @@ onBeforeUnmount(() => {
   if (savedTimer) clearTimeout(savedTimer)
 })
 
-const voiceItems = computed(() => {
-  const isFr = locale.value === 'fr'
-  return GEMINI_VOICES_CATALOG.map((v) => {
-    const desc = isFr ? v.fr : v.en
-    const defaultSuffix = v.id === DEFAULT_GEMINI_VOICE ? ` (${t('account.settings.voiceDefaultTag')})` : ''
-    return {
-      id: v.id,
-      label: `${v.id} — ${desc}${defaultSuffix}`,
-    }
-  })
-})
+const selectedVoice = computed(() => normalizeGeminiVoice(authStore.voicePreference))
 
 const quizQuestionItems = computed(() => {
   const list = []
@@ -421,10 +418,12 @@ const flashSavedNotice = () => {
 }
 
 const onVoiceChange = async (voice) => {
+  const normalized = normalizeGeminiVoice(voice)
+  if (normalized === selectedVoice.value || authStore.savingSettings) return
   settingsError.value = ''
   settingsSaved.value = false
   try {
-    await authStore.saveUserSettings({ voice })
+    await authStore.saveUserSettings({ voice: normalized })
     flashSavedNotice()
   } catch {
     settingsError.value = t('account.settings.saveError')
@@ -568,5 +567,49 @@ const executeAccountDeletion = async () => {
   white-space: normal;
   text-align: center;
   line-height: 1.3;
+}
+
+.voice-gender-toggle {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: #f1f5f9;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+}
+
+.voice-gender-btn {
+  flex: 1 1 0;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.voice-gender-btn:hover:not(:disabled):not(.voice-gender-btn--active) {
+  background: rgba(255, 255, 255, 0.55);
+  color: #0f172a;
+}
+
+.voice-gender-btn--active {
+  background: #ffffff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.voice-gender-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>

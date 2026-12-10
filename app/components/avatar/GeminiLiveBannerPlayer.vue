@@ -299,7 +299,14 @@ import AiMicAnimation from '../AiMicAnimation.vue'
 import { apiClient } from '../../services/api.js'
 import { useQuizMastery } from '../../composables/useQuizMastery.js'
 import { useAuthStore } from '../../../stores/auth'
-import { GEMINI_VOICE_IDS, DEFAULT_GEMINI_VOICE, DEFAULT_QUIZ_QUESTIONS, MIN_QUIZ_QUESTIONS, MAX_QUIZ_QUESTIONS } from '../../constants/geminiVoices.js'
+import {
+  GEMINI_VOICE_IDS,
+  DEFAULT_GEMINI_VOICE,
+  DEFAULT_QUIZ_QUESTIONS,
+  MIN_QUIZ_QUESTIONS,
+  MAX_QUIZ_QUESTIONS,
+  normalizeGeminiVoice,
+} from '../../constants/geminiVoices.js'
 
 const props = defineProps({
   projectConfig: { type: Object, default: null },
@@ -313,7 +320,7 @@ const props = defineProps({
   textCustom: { type: String, default: '#000000' },
   borderRadius: { type: String, default: '12px' },
   invitationText: { type: String, default: 'Ask a question about this video' },
-  voiceType: { type: String, default: 'Aoede' },
+  voiceType: { type: String, default: DEFAULT_GEMINI_VOICE },
   voiceSpeed: { type: Number, default: 1.0 },
   temperature: { type: Number, default: 0.7 },
   suggestedQuestions: { type: Array, default: () => [] },
@@ -457,33 +464,8 @@ const suggestedQuestionBtnStyle = computed(() => ({
 }))
 
 // ── Gemini Live WebSocket & Audio State ────────────────────────────────────
-// All 30 Google Gemini Live HD prebuilt voices + smart mapping from OpenAI voice names
-const OPENAI_TO_GEMINI_VOICE_MAP = {
-  // Feminine / warm / bright
-  shimmer: 'Aoede',
-  coral: 'Kore',
-  sage: 'Leda',
-  gleam: 'Zephyr',
-  marin: 'Aoede',
-  alloy: 'Kore',
-  // Masculine / calm / deep
-  echo: 'Puck',
-  ash: 'Charon',
-  verse: 'Fenrir',
-  ballad: 'Orus',
-  cedar: 'Charon',
-  vale: 'Puck',
-}
-
-const resolveGeminiVoice = (rawVoice) => {
-  if (!rawVoice || typeof rawVoice !== 'string') return DEFAULT_GEMINI_VOICE
-  const trimmed = rawVoice.trim()
-  const exact = GEMINI_VOICE_IDS.find((v) => v.toLowerCase() === trimmed.toLowerCase())
-  if (exact) return exact
-  const mapped = OPENAI_TO_GEMINI_VOICE_MAP[trimmed.toLowerCase()]
-  if (mapped) return mapped
-  return DEFAULT_GEMINI_VOICE
-}
+// Binary voice resolution: Male = Zubenelgenubi (default), Female = Laomedeia
+const resolveGeminiVoice = (rawVoice) => normalizeGeminiVoice(rawVoice)
 
 let ws = null
 let captureContext = null
@@ -527,6 +509,8 @@ let turnReceivedAudio = false
 let turnHadToolCall = false
 let silentTurnRetryCount = 0
 let lastSentTextTurn = ''
+let disableThinkingConfigFallback = false
+let emptyTurnReconnectCount = 0
 let explicitThinkingActive = false
 let thinkingBargeInFrames = 0
 let enteredThinkingAtMs = 0
@@ -562,6 +546,42 @@ const buildQuizResumePrompt = (nextQ, includePrior = false) => {
     return `Nous reprenons le Quiz Savoir en ${totalQ} questions à la Question ${nextQ}/${totalQ}.${priorQuestions ? ` Échanges précédents déjà posés (ne pas répéter) : ${priorQuestions}.` : ''} Sans salutation ni redémarrage depuis la Question 1, pose directement UNIQUEMENT la Question ${nextQ} et attends ma réponse en silence.`
   }
   return `We are resuming the ${totalQ}-question Knowledge Quiz at Question ${nextQ}/${totalQ}.${priorQuestions ? ` Previous turns already covered (do not repeat): ${priorQuestions}.` : ''} Do NOT greet or restart from Question 1 — ask ONLY Question ${nextQ} directly and wait silently for my answer.`
+}
+
+const stripInternalInstruction = (text = '') => {
+  return String(text || '')
+    .replace(/\n\(Instruction:[^)]*\)\s*$/i, '')
+    .trim()
+}
+
+const recoverFromPoisonedSession = (questionText = '') => {
+  const cleanQ = stripInternalInstruction(questionText)
+  if (!cleanQ || emptyTurnReconnectCount >= 1 || bannerState.value !== 'conversation' || isPaused.value) {
+    return false
+  }
+  emptyTurnReconnectCount += 1
+  silentTurnRetryCount = 0
+  lastSentTextTurn = ''
+  clearThinkingWatchdog()
+  clearIdleSilenceTimer()
+  devLog('🔄 WebSocket session stuck on empty turns — reconnecting fresh session to answer:', cleanQ.slice(0, 120))
+
+  const oldWs = ws
+  ws = null
+  activeSessionId += 1
+  closeSocketQuietly(oldWs)
+  stopMicCapture()
+  stopScheduledAudio()
+  currentUserTranscript = ''
+  currentAiTranscript = ''
+  pendingQuizUserAnswer = ''
+  bannerState.value = 'initial'
+
+  const noToolFreshPrompt = isFr.value
+    ? `L'utilisateur demande : "${cleanQ}". Réponds directement à voix haute et de façon concise en te basant sur la vidéo, SANS saluer à nouveau et SANS appeler d'outil.`
+    : `The user asks: "${cleanQ}". Answer directly out loud and concisely based on the video, WITHOUT greeting again and WITHOUT calling any tool.`
+  startSession(noToolFreshPrompt)
+  return true
 }
 
 const recoverUnresponsiveSession = () => {
@@ -1022,7 +1042,7 @@ CONVERSATION CLOSING & NO-FILLER RULES (CRITICAL):
     prompt += `
 VIDEO TIMESTAMP & PLAYBACK RULES (CRITICAL):
 - FULL-VIDEO SCAN RULE: Most YouTube videos begin with a short intro or table of contents (e.g. first 0:00–0:45) that merely previews or lists the topics. NEVER point to the intro/teaser timestamps when the user asks for the passages, steps, tricks, or sections! ALWAYS read through the ENTIRE transcript/knowledge base to the very end to find the ACTUAL timestamps where each topic is fully developed, demonstrated, or explained.
-- CLICKABLE BUTTONS RULE: Whenever you identify one or more relevant moments/sections in the video (e.g. the 3 tricks, the 3 topics, a specific explanation), ALWAYS call display_video_buttons(timestamps, labels) FIRST (before finishing your spoken sentence), copying each exact MM:SS timestamp verbatim from the transcript (e.g. timestamps="02:15, 05:40", NEVER converting to seconds) with a clear, natural title for each moment separated by " | " (in the user's language, e.g. labels="La pièce qui traverse le verre | Le foulard rouge", NEVER a timestamp like "Watch at 02:15"). NEVER repeat your closing sentence or question after calling display_video_buttons.
+- CLICKABLE BUTTONS RULE: Whenever you identify one or more relevant moments/sections in the video (e.g. the 3 tricks, the 3 topics, a specific explanation), when useful for jumping to specific video passages, call display_video_buttons(timestamps, labels) with exact MM:SS timestamps verbatim from the transcript (e.g. timestamps="02:15, 05:40", NEVER converting to seconds) and short natural titles separated by " | " (in the user's language, e.g. labels="La pièce qui traverse le verre | Le foulard rouge", NEVER a timestamp like "Watch at 02:15"), and ALWAYS deliver a clear spoken answer. NEVER repeat your closing sentence or question after calling display_video_buttons.
 - DIRECT PLAYBACK RULE: Whenever the user explicitly asks to watch, play, show, or jump to a specific moment in the video, call seek_youtube_video(timestamp, label) with the ACTUAL development MM:SS timestamp copied verbatim from the transcript (not the intro) and give an ultra-short 2-word confirmation (e.g. "C'est parti." in French or "Playing it." in English) — the video will start automatically right after you finish speaking.`
   }
 
@@ -2145,6 +2165,7 @@ const handleServerMessage = async (rawData) => {
         }
         consecutiveUnansweredAudioEnds = 0
         zombieReconnectAttempts = 0
+        emptyTurnReconnectCount = 0
         turnReceivedAudio = true
         turnWasInterrupted = false
         silentTurnRetryCount = 0
@@ -2210,32 +2231,40 @@ const handleServerMessage = async (rawData) => {
       return
     }
     const isButtonOrTextRetry = !lastUserText && Boolean(lastSentTextTurn)
-    const retryCandidate = lastUserText.length >= 4 ? lastUserText : lastSentTextTurn
+    const rawCandidate = lastUserText.length >= 4 ? lastUserText : lastSentTextTurn
+    const cleanCandidate = stripInternalInstruction(rawCandidate)
     if (
-      retryCandidate &&
+      cleanCandidate &&
       !wasInterrupted &&
       !hadAudio &&
       !lastAiText &&
       !hadTool &&
       (isButtonOrTextRetry || sawControlToken || Date.now() - lastUserSpeechAtMs >= 1500) &&
-      silentTurnRetryCount < 2 &&
       bannerState.value === 'conversation' &&
       !isPaused.value
     ) {
-      silentTurnRetryCount += 1
-      currentAiTranscript = ''
-      const nextPrompt =
-        silentTurnRetryCount >= 2 && lastSentTextTurn && activeQuestionText.value
-          ? activeQuestionText.value
-          : retryCandidate
-      devLog(`🔄 Gemini returned silent/empty turn — auto-retrying (attempt ${silentTurnRetryCount}):`, nextPrompt.slice(0, 120))
-      sendTextTurn(nextPrompt)
-      return
+      if (silentTurnRetryCount < 1) {
+        silentTurnRetryCount += 1
+        currentAiTranscript = ''
+        const noToolPrompt = isFr.value
+          ? `Réponds directement à voix haute et de façon concise à cette question (SANS appeler d'outil) : ${cleanCandidate}`
+          : `Answer this question directly out loud and concisely (WITHOUT calling any tool): ${cleanCandidate}`
+        devLog(`🔄 Gemini returned silent/empty turn — retrying without tools (attempt ${silentTurnRetryCount}):`, cleanCandidate.slice(0, 120))
+        sendTextTurn(noToolPrompt)
+        return
+      }
+      if (recoverFromPoisonedSession(cleanCandidate)) {
+        return
+      }
     }
     if (!wasInterrupted && !hadAudio && !lastAiText && !hadTool) {
       devLog('⚠️ Gemini returned empty turnComplete (no audio, no text, no tool)')
     }
-    if (hadAudio || lastAiText || hadTool) {
+    if (hadAudio || lastAiText) {
+      silentTurnRetryCount = 0
+      lastSentTextTurn = ''
+      emptyTurnReconnectCount = 0
+    } else if (hadTool) {
       silentTurnRetryCount = 0
       lastSentTextTurn = ''
     }
@@ -2386,6 +2415,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           generationConfig: {
             responseModalities: ['AUDIO'],
             temperature: props.temperature ?? 0.7,
+            ...(!disableThinkingConfigFallback ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
             speechConfig: {
               voiceConfig: {
                 prebuiltVoiceConfig: {
@@ -2432,13 +2462,23 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
       if (setupCompleted && evt?.code && evt.code !== 1000 && evt.code !== 1005 && !isClientInactivityClose) {
         console.warn(`[${formatLogTimestamp()}] [GeminiLive] 🔌 Unexpected WebSocket close: ` + closeInfo)
       }
-      // If Gemini rejected the requested voice (or setup) before setupComplete, auto-retry once with safe fallback voice "Aoede"
-      if (!setupCompleted && evt?.code !== 1000 && !retriedWithFallbackVoice && voiceToUse !== 'Aoede') {
-        console.warn(`[${formatLogTimestamp()}] [GeminiLive] Setup closed before ready with voice "${voiceToUse}" (${closeInfo}). Retrying with fallback voice "Aoede"...`)
+      // If setup failed because of thinkingConfig, retry cleanly without it once
+      if (!setupCompleted && evt?.code === 1007 && !disableThinkingConfigFallback) {
+        console.warn(`[${formatLogTimestamp()}] [GeminiLive] Setup closed with 1007 (${closeInfo}). Retrying without thinkingConfig...`)
+        disableThinkingConfigFallback = true
+        ws = null
+        bannerState.value = 'initial'
+        startSession(pendingInitialQuestion, forcedVoice)
+        return
+      }
+      // If Gemini rejected the requested voice (or setup) before setupComplete, auto-retry once with safe fallback voice
+      const fallbackVoice = voiceToUse === DEFAULT_GEMINI_VOICE ? 'Aoede' : DEFAULT_GEMINI_VOICE
+      if (!setupCompleted && evt?.code !== 1000 && !retriedWithFallbackVoice && voiceToUse !== fallbackVoice) {
+        console.warn(`[${formatLogTimestamp()}] [GeminiLive] Setup closed before ready with voice "${voiceToUse}" (${closeInfo}). Retrying with fallback voice "${fallbackVoice}"...`)
         retriedWithFallbackVoice = true
         ws = null
         bannerState.value = 'initial'
-        startSession(pendingInitialQuestion, 'Aoede')
+        startSession(pendingInitialQuestion, fallbackVoice)
         return
       }
       if (!setupCompleted && evt?.reason) {
@@ -2618,6 +2658,7 @@ const cleanupAndPersist = async () => {
   speechFramesInTurn = 0
   consecutiveUnansweredAudioEnds = 0
   zombieReconnectAttempts = 0
+  emptyTurnReconnectCount = 0
 
   // Flush any in-progress partial transcripts
   if (currentUserTranscript.trim()) {
@@ -2703,6 +2744,7 @@ const handleBannerClick = () => {
     quizResult.value = null
     normalReconnectAttempts = 0
     zombieReconnectAttempts = 0
+    emptyTurnReconnectCount = 0
     startSession(null)
   } else if (bannerState.value === 'conversation' && isPaused.value) {
     resumeAgent({ pauseExternalMedia: true })
@@ -2715,11 +2757,12 @@ const handleSuggestedQuestion = (q) => {
   quizActive.value = false
   normalReconnectAttempts = 0
   zombieReconnectAttempts = 0
+  emptyTurnReconnectCount = 0
   timestampActions.value = []
   activeQuestionText.value = q
   hasUserInteractedInSession.value = true
   const questionPrompt = props.hasEmbeddedYoutubePlayer
-    ? `${q}\n(Instruction: FIRST call display_video_buttons with the exact video passage(s) answering this question so the user can jump directly to them, then give a concise spoken answer without repeating yourself.)`
+    ? `${q}\n(Instruction: Answer concisely out loud based on the video, and when helpful call display_video_buttons with the exact MM:SS timestamps and short titles.)`
     : q
   if (bannerState.value === 'initial') {
     startSession(questionPrompt)
@@ -2759,6 +2802,7 @@ const startQuizSession = () => {
   quizReconnectAttempts = 0
   normalReconnectAttempts = 0
   zombieReconnectAttempts = 0
+  emptyTurnReconnectCount = 0
   quizFinalizing = false
   quizJustActivatedThisTurn = false
   timestampActions.value = []
@@ -2859,6 +2903,7 @@ const togglePause = () => {
   if (bannerState.value === 'initial') {
     normalReconnectAttempts = 0
     zombieReconnectAttempts = 0
+    emptyTurnReconnectCount = 0
     startSession(null)
     return
   }

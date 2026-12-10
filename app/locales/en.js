@@ -302,8 +302,8 @@ export default {
     },
     settings: {
       voiceLabel: 'Assistant voice',
-      voiceCountHint: '{{count}} voices available',
-      voiceDefaultTag: 'default',
+      voiceMale: 'Male',
+      voiceFemale: 'Female',
       quizLabel: 'Quiz: number of questions',
       quizOption: '{{count}} questions',
       quizOptionDefault: '{{count}} questions (default)',

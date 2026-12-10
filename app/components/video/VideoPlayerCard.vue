@@ -241,7 +241,7 @@
             :textCustom="project.proj_link_display_text_custom || '#000000'"
             :borderRadius="project.proj_link_border_radius || '14px'"
             :invitationText="project.proj_link_invitation_text || t('player.defaultInvitation')"
-            :voiceType="authStore.voicePreference || project.proj_oart_voice_type || 'Aoede'"
+            :voiceType="authStore.voicePreference || 'Zubenelgenubi'"
             :voiceSpeed="project.proj_oart_voice_speed"
             :temperature="project.proj_oart_temperature"
             :suggestedQuestions="[

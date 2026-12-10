@@ -27,7 +27,6 @@
             >
               Talkiz<span class="brand-tld">.TV</span>
             </span>
-            <span class="brand-beta-badge">beta</span>
           </NuxtLink>
         </div>
 
@@ -592,21 +591,6 @@ onUnmounted(() => {
   border-radius: 8.5px;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.06);
   display: block;
-}
-
-.brand-beta-badge {
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--tk-text-accent);
-  background: var(--tk-bg-accent-soft);
-  border: 1px solid var(--tk-border-accent);
-  border-radius: 6px;
-  padding: 2px 6px;
-  line-height: 1.3;
-  align-self: center;
-  flex-shrink: 0;
 }
 
 .brand-wordmark {

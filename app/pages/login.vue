@@ -10,9 +10,6 @@
           height="46"
           style="height: 46px; width: auto; display: block;"
         />
-        <span style="font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #93c5fd; background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(147, 197, 253, 0.35); border-radius: 6px; padding: 2px 6px; line-height: 1.3; align-self: center;">
-          beta
-        </span>
       </div>
 
       <!-- Heading (OpusClip-inspired layout) -->

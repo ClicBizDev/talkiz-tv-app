@@ -308,10 +308,10 @@
             {{ conversationStatusLabel }}
           </span>
           <button
-            v-if="hasShareableConversation"
             type="button"
             class="conversation-action-btn"
             :class="{ 'conversation-action-btn--success': copyFeedback }"
+            :disabled="!hasShareableConversation"
             :title="isFr ? 'Copier la conversation' : 'Copy conversation'"
             @click.stop="copyConversationText"
           >
@@ -324,9 +324,9 @@
             <span v-if="copyFeedback">{{ isFr ? 'Copié' : 'Copied' }}</span>
           </button>
           <button
-            v-if="hasShareableConversation"
             type="button"
             class="conversation-action-btn"
+            :disabled="!hasShareableConversation"
             :title="isFr ? 'Partager la conversation' : 'Share conversation'"
             @click.stop="shareConversation"
           >
@@ -3792,19 +3792,21 @@ defineExpose({
 .conversation-panel-card {
   position: relative;
   flex: 1 1 auto;
-  min-height: 180px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   padding: 10px 12px;
   box-sizing: border-box;
 }
 
 .conversation-panel-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  row-gap: 6px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(15, 23, 42, 0.08);
   flex-shrink: 0;
@@ -3834,8 +3836,9 @@ defineExpose({
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 7px;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
   border: 1px solid #e2e8f0;
   border-radius: 7px;
   background: #f8fafc;
@@ -3846,10 +3849,16 @@ defineExpose({
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.conversation-action-btn:hover {
+.conversation-action-btn:hover:not(:disabled) {
   background: #eff6ff;
   border-color: #bfdbfe;
   color: #1d4ed8;
+}
+
+.conversation-action-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .conversation-action-btn--success {

@@ -422,6 +422,7 @@ const loadMicConsent = async () => {
 }
 
 const onPlayerAreaClick = (event) => {
+  if (event.target?.closest?.('.conversation-panel-card')) return
   if (micConsentAccepted.value) return
   event.stopPropagation()
   event.preventDefault()

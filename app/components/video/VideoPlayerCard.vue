@@ -845,7 +845,7 @@ onBeforeUnmount(() => {
 
   .agent-player-slot {
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
   }
 }
 

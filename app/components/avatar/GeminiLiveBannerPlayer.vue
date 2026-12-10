@@ -1,9 +1,11 @@
 <template>
-  <div
-    class="gemini-live-banner-player"
-    :style="bannerStyle"
-    @click="handleBannerClick"
-  >
+  <div class="gemini-agent-stack" :style="stackStyle">
+    <!-- Cadre 1 : Micro, questions suggérées, quiz et boutons de passages -->
+    <div
+      class="gemini-live-banner-player"
+      :style="bannerStyle"
+      @click="handleBannerClick"
+    >
     <!-- Top Right Controls (Visible during conversation) -->
     <div
       v-if="hasSessionStarted"
@@ -111,7 +113,7 @@
             <div
               v-bind="tooltipProps"
               class="avatar-wrapper"
-              style="width: 82px; height: 82px; position: relative; cursor: pointer;"
+              style="width: 58px; height: 58px; position: relative; cursor: pointer;"
               @click.stop="isPaused ? togglePause() : handleBannerClick()"
             >
               <AiMicAnimation
@@ -290,11 +292,67 @@
     <div v-if="errorMessage && showLauncherMenu" class="text-caption mt-2 text-center" style="color: #dc2626;">
       {{ errorMessage }}
     </div>
+    </div>
+
+    <!-- Cadre 2 : Conversation en direct (utilisateur / assistant) -->
+    <div class="conversation-panel-card" :style="conversationCardStyle" @click.stop>
+      <div class="conversation-panel-header">
+        <div class="conversation-panel-title-wrap">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="#2196F3" aria-hidden="true">
+            <path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-3 10H7v-2h10v2zm0-4H7V6h10v2z"/>
+          </svg>
+          <span class="conversation-panel-title">Conversation</span>
+        </div>
+        <div class="conversation-panel-header-actions">
+          <span v-if="conversationStatusLabel" class="conversation-status-pill">
+            {{ conversationStatusLabel }}
+          </span>
+          <button
+            v-if="!hasSessionStarted && conversationMessages.length > 0"
+            type="button"
+            class="conversation-clear-btn"
+            :title="isFr ? 'Effacer l’historique' : 'Clear history'"
+            @click.stop="resetConversationUI"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div ref="conversationListEl" class="conversation-messages-list">
+        <div
+          v-if="conversationMessages.length === 0 && !liveUserTranscript && !liveAiTranscript"
+          class="conversation-empty"
+        >
+          {{ isFr ? 'La conversation avec l’assistant s’affichera ici.' : 'Your conversation with the assistant will appear here.' }}
+        </div>
+
+        <div
+          v-for="msg in conversationMessages"
+          :key="msg.id"
+          class="conv-msg"
+          :class="msg.role === 'user' ? 'conv-msg--user' : 'conv-msg--assistant'"
+        >
+          <div class="conv-msg-role">{{ msg.role === 'user' ? (isFr ? 'Vous' : 'You') : 'Assistant' }}</div>
+          <div class="conv-msg-text">{{ msg.content }}</div>
+        </div>
+
+        <div v-if="liveUserTranscript" class="conv-msg conv-msg--user conv-msg--live">
+          <div class="conv-msg-role">{{ isFr ? 'Vous' : 'You' }}</div>
+          <div class="conv-msg-text">{{ liveUserTranscript }}</div>
+        </div>
+
+        <div v-if="liveAiTranscript" class="conv-msg conv-msg--assistant conv-msg--live">
+          <div class="conv-msg-role">Assistant</div>
+          <div class="conv-msg-text">{{ liveAiTranscript }}</div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import AiMicAnimation from '../AiMicAnimation.vue'
 import { apiClient } from '../../services/api.js'
 import { useQuizMastery } from '../../composables/useQuizMastery.js'
@@ -384,6 +442,58 @@ const isFr = computed(() => {
 
 const savedMastery = computed(() => getProjectMastery(props.projectUid, isFr.value))
 
+const conversationMessages = ref([])
+const liveUserTranscript = ref('')
+const liveAiTranscript = ref('')
+const conversationListEl = ref(null)
+let conversationMsgSeq = 0
+
+const scrollConversationToBottom = () => {
+  nextTick(() => {
+    const el = conversationListEl.value
+    if (el) {
+      el.scrollTop = el.scrollHeight
+    }
+  })
+}
+
+const appendConversationMessage = (role, content, { persist = true } = {}) => {
+  const clean = String(content || '').replace(/<ctrl\d+>/gi, '').trim()
+  if (!clean) return
+  if (persist) {
+    transcriptEntries.push({ role, content: clean })
+  }
+  conversationMessages.value.push({
+    id: ++conversationMsgSeq,
+    role,
+    content: clean,
+  })
+  scrollConversationToBottom()
+}
+
+const resetConversationUI = () => {
+  conversationMessages.value = []
+  liveUserTranscript.value = ''
+  liveAiTranscript.value = ''
+}
+
+const conversationStatusLabel = computed(() => {
+  if (bannerState.value === 'connecting') {
+    return isFr.value ? 'Connexion...' : 'Connecting...'
+  }
+  if (bannerState.value !== 'conversation') return ''
+  if (isPaused.value) {
+    return isFr.value ? 'En pause' : 'Paused'
+  }
+  if (speakerState.value === 'speaking') {
+    return isFr.value ? 'Parle...' : 'Speaking...'
+  }
+  if (speakerState.value === 'thinking') {
+    return isFr.value ? 'Réflexion...' : 'Thinking...'
+  }
+  return isFr.value ? 'Écoute...' : 'Listening...'
+})
+
 const configuredQuizTotal = computed(() =>
   Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, Math.round(Number(authStore.quizQuestionCount) || DEFAULT_QUIZ_QUESTIONS)))
 )
@@ -426,16 +536,19 @@ const effectiveTextColor = computed(() => {
   return '#0f172a'
 })
 
-const bannerStyle = computed(() => ({
+const stackStyle = computed(() => ({
   width: props.width,
   height: props.height === '100%' ? '100%' : undefined,
-  minHeight: props.height === '100%' ? '220px' : props.height,
+}))
+
+const bannerStyle = computed(() => ({
+  width: '100%',
   backgroundColor: effectiveBgColor.value,
   color: effectiveTextColor.value,
   borderRadius: props.borderRadius,
   border: '1px solid #e2e8f0',
   boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
-  padding: '16px',
+  padding: '12px 14px',
   position: 'relative',
   cursor: bannerState.value === 'initial' ? 'pointer' : 'default',
   boxSizing: 'border-box',
@@ -443,12 +556,20 @@ const bannerStyle = computed(() => ({
   flexDirection: 'column',
 }))
 
+const conversationCardStyle = computed(() => ({
+  backgroundColor: effectiveBgColor.value,
+  color: effectiveTextColor.value,
+  borderRadius: props.borderRadius,
+  border: '1px solid #e2e8f0',
+  boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
+}))
+
 const topSectionStyle = computed(() => ({
   display: 'flex',
   flexDirection: (bannerState.value === 'conversation' || activeSuggestedQuestions.value.length > 0) ? 'column' : 'row',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: '12px',
+  gap: '8px',
   width: '100%',
 }))
 
@@ -2098,9 +2219,10 @@ const handleServerMessage = async (rawData) => {
     const cleanedPartialAi = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
     if (cleanedPartialAi) {
       devLog('🤖 AI (interrupted):', cleanedPartialAi)
-      transcriptEntries.push({ role: 'assistant', content: cleanedPartialAi })
+      appendConversationMessage('assistant', cleanedPartialAi)
     }
     currentAiTranscript = ''
+    liveAiTranscript.value = ''
     turnWasInterrupted = true
     turnSawControlToken = false
     suppressPostToolAudioUntilTurnComplete = false
@@ -2120,6 +2242,8 @@ const handleServerMessage = async (rawData) => {
     consecutiveUnansweredAudioEnds = 0
     zombieReconnectAttempts = 0
     currentUserTranscript += sc.inputTranscription.text
+    liveUserTranscript.value = currentUserTranscript.trim()
+    scrollConversationToBottom()
     if (sc.inputTranscription.text.trim().length > 0) {
       hasUserInteractedInSession.value = true
     }
@@ -2137,6 +2261,8 @@ const handleServerMessage = async (rawData) => {
     if (cleanedOut.length > 0) {
       turnWasInterrupted = false
       currentAiTranscript += cleanedOut
+      liveAiTranscript.value = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
+      scrollConversationToBottom()
       if (!quizActive.value) {
         activateVoiceTriggeredQuizIfNeeded(currentUserTranscript, currentAiTranscript)
       }
@@ -2193,6 +2319,7 @@ const handleServerMessage = async (rawData) => {
       turnDisplayedVideoButtons = false
       quizJustActivatedThisTurn = false
       currentAiTranscript = ''
+      liveAiTranscript.value = ''
       if (activePlaybackSources.length === 0 && !isPaused.value) {
         clearThinkingWatchdog()
         isSearchingWeb.value = false
@@ -2217,8 +2344,9 @@ const handleServerMessage = async (rawData) => {
     const lastAiText = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
     if (lastUserText) {
       devLog('🧑 USER:', lastUserText)
-      transcriptEntries.push({ role: 'user', content: lastUserText })
+      appendConversationMessage('user', lastUserText)
       currentUserTranscript = ''
+      liveUserTranscript.value = ''
       if (quizActive.value && !wasJustActivated && quizAnsweredCount.value < activeQuizTotal.value) {
         pendingQuizUserAnswer = pendingQuizUserAnswer
           ? `${pendingQuizUserAnswer} ${lastUserText}`
@@ -2246,6 +2374,7 @@ const handleServerMessage = async (rawData) => {
       if (silentTurnRetryCount < 1) {
         silentTurnRetryCount += 1
         currentAiTranscript = ''
+        liveAiTranscript.value = ''
         const noToolPrompt = isFr.value
           ? `Réponds directement à voix haute et de façon concise à cette question (SANS appeler d'outil) : ${cleanCandidate}`
           : `Answer this question directly out loud and concisely (WITHOUT calling any tool): ${cleanCandidate}`
@@ -2294,8 +2423,9 @@ const handleServerMessage = async (rawData) => {
     }
     if (lastAiText) {
       devLog('🤖 AI:', lastAiText)
-      transcriptEntries.push({ role: 'assistant', content: lastAiText })
+      appendConversationMessage('assistant', lastAiText)
       currentAiTranscript = ''
+      liveAiTranscript.value = ''
       // Always extract any spoken timestamps into clickable jump buttons
       if (props.hasEmbeddedYoutubePlayer && !quizActive.value) {
         const detected = extractTimestampsFromText(lastAiText)
@@ -2315,6 +2445,7 @@ const handleServerMessage = async (rawData) => {
       }
     } else {
       currentAiTranscript = ''
+      liveAiTranscript.value = ''
     }
     if (pendingEndConversation) {
       turnCompletedForPendingEnd = true
@@ -2349,6 +2480,8 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   pausedTotalMs = 0
   pauseStartedAtMs = 0
   transcriptEntries = []
+  liveUserTranscript.value = ''
+  liveAiTranscript.value = ''
   usageTotals.input_text_tokens = 0
   usageTotals.input_audio_tokens = 0
   usageTotals.output_text_tokens = 0
@@ -2504,10 +2637,12 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         pendingQuizUserAnswer = ''
         currentUserTranscript = ''
         currentAiTranscript = ''
+        liveUserTranscript.value = ''
+        liveAiTranscript.value = ''
         devLog('🧑 USER (flushed):', flushedUser)
         devLog('🤖 AI (flushed):', flushedAi)
-        transcriptEntries.push({ role: 'user', content: flushedUser })
-        transcriptEntries.push({ role: 'assistant', content: flushedAi })
+        appendConversationMessage('user', flushedUser)
+        appendConversationMessage('assistant', flushedAi)
         evaluateQuizTurn(flushedUser, flushedAi)
         if (quizAnsweredCount.value >= activeQuizTotal.value && !quizResult.value) {
           await resolveMissingQuizTimestamps()
@@ -2540,6 +2675,8 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         stopScheduledAudio()
         currentUserTranscript = ''
         currentAiTranscript = ''
+        liveUserTranscript.value = ''
+        liveAiTranscript.value = ''
         pendingQuizUserAnswer = ''
         ws = null
         bannerState.value = 'initial'
@@ -2569,6 +2706,8 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         stopScheduledAudio()
         currentUserTranscript = ''
         currentAiTranscript = ''
+        liveUserTranscript.value = ''
+        liveAiTranscript.value = ''
         pendingQuizUserAnswer = ''
         ws = null
         bannerState.value = 'initial'
@@ -2661,16 +2800,18 @@ const cleanupAndPersist = async () => {
   emptyTurnReconnectCount = 0
 
   // Flush any in-progress partial transcripts
+  liveUserTranscript.value = ''
+  liveAiTranscript.value = ''
   if (currentUserTranscript.trim()) {
     const flushedUser = currentUserTranscript.trim()
     devLog('🧑 USER (flushed):', flushedUser)
-    transcriptEntries.push({ role: 'user', content: flushedUser })
+    appendConversationMessage('user', flushedUser)
     currentUserTranscript = ''
   }
   if (currentAiTranscript.trim()) {
     const flushedAi = currentAiTranscript.trim()
     devLog('🤖 AI (flushed):', flushedAi)
-    transcriptEntries.push({ role: 'assistant', content: flushedAi })
+    appendConversationMessage('assistant', flushedAi)
     currentAiTranscript = ''
   }
 
@@ -2740,6 +2881,7 @@ const cleanupAndPersist = async () => {
 const handleBannerClick = () => {
   ensurePlaybackContext()
   if (bannerState.value === 'initial') {
+    resetConversationUI()
     activeQuestionText.value = ''
     quizResult.value = null
     normalReconnectAttempts = 0
@@ -2753,6 +2895,9 @@ const handleBannerClick = () => {
 
 const handleSuggestedQuestion = (q) => {
   ensurePlaybackContext()
+  if (bannerState.value === 'initial') {
+    resetConversationUI()
+  }
   quizResult.value = null
   quizActive.value = false
   normalReconnectAttempts = 0
@@ -2761,6 +2906,7 @@ const handleSuggestedQuestion = (q) => {
   timestampActions.value = []
   activeQuestionText.value = q
   hasUserInteractedInSession.value = true
+  appendConversationMessage('user', q, { persist: false })
   const questionPrompt = props.hasEmbeddedYoutubePlayer
     ? `${q}\n(Instruction: Answer concisely out loud based on the video, and when helpful call display_video_buttons with the exact MM:SS timestamps and short titles.)`
     : q
@@ -2791,6 +2937,9 @@ const buildQuizStartPrompt = (totalQ, fr) => {
 
 const startQuizSession = () => {
   ensurePlaybackContext()
+  if (bannerState.value === 'initial') {
+    resetConversationUI()
+  }
   const totalQ = configuredQuizTotal.value
   activeQuizTotal.value = totalQ
   quizResult.value = null
@@ -2901,6 +3050,7 @@ const resumeAgent = ({ pauseExternalMedia = true } = {}) => {
 
 const togglePause = () => {
   if (bannerState.value === 'initial') {
+    resetConversationUI()
     normalReconnectAttempts = 0
     zombieReconnectAttempts = 0
     emptyTurnReconnectCount = 0
@@ -2979,10 +3129,24 @@ defineExpose({
 </script>
 
 <style scoped>
+.gemini-agent-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-height: 0;
+}
+
+.gemini-live-banner-player {
+  flex: 0 0 auto;
+  max-height: 58%;
+  overflow-y: auto;
+}
+
 .suggested-questions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
 }
 
@@ -2990,15 +3154,15 @@ defineExpose({
 .invitation-text-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
   text-align: left;
-  padding: 8px 12px;
-  border-radius: 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
   border: 1px solid;
-  font-size: 0.85rem;
+  font-size: 0.81rem;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.3;
   cursor: pointer;
   transition: transform 0.12s ease, opacity 0.15s ease;
 }
@@ -3010,11 +3174,12 @@ defineExpose({
 }
 
 .invitation-text-btn {
-  margin-top: 8px;
-  padding: 10px 12px;
+  margin-top: 4px;
+  padding: 8px 10px;
   background: linear-gradient(135deg, #2563eb, #2196F3);
   border: 1.5px solid #1d4ed8;
   color: #ffffff;
+  font-size: 0.82rem;
   font-weight: 600;
   box-shadow: 0 3px 10px rgba(33, 150, 243, 0.24);
 }
@@ -3066,12 +3231,13 @@ defineExpose({
 .timestamp-actions-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid rgba(15, 23, 42, 0.08);
-  flex: 1;
+  flex: 0 1 auto;
+  max-height: 132px;
   overflow-y: auto;
 }
 
@@ -3122,13 +3288,13 @@ defineExpose({
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 9px 12px;
-  margin-top: 2px;
-  border-radius: 10px;
+  padding: 7px 10px;
+  margin-top: 1px;
+  border-radius: 9px;
   border: 1.5px solid rgba(33, 150, 243, 0.38);
   background: linear-gradient(135deg, rgba(33, 150, 243, 0.11), rgba(16, 185, 129, 0.11));
   color: #0f172a;
-  font-size: 0.85rem;
+  font-size: 0.81rem;
   font-weight: 700;
   text-align: left;
   cursor: pointer;
@@ -3379,5 +3545,149 @@ defineExpose({
 .quiz-cta-btn--secondary {
   background: rgba(15, 23, 42, 0.08);
   color: #0f172a;
+}
+
+/* ── Dedicated Conversation Card ─────────────────────────────────────────── */
+.conversation-panel-card {
+  flex: 1 1 auto;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.conversation-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
+}
+
+.conversation-panel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.conversation-panel-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.01em;
+}
+
+.conversation-panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.conversation-status-pill {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.conversation-clear-btn {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.conversation-clear-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}
+
+.conversation-messages-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  padding-right: 2px;
+}
+
+.conversation-empty {
+  margin: auto;
+  text-align: center;
+  font-size: 0.79rem;
+  color: #64748b;
+  padding: 12px 8px;
+  line-height: 1.4;
+}
+
+.conv-msg {
+  max-width: 92%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 0.81rem;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.conv-msg--user {
+  align-self: flex-end;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #0f172a;
+}
+
+.conv-msg--assistant {
+  align-self: flex-start;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+
+.conv-msg--live {
+  opacity: 0.85;
+  border-style: dashed;
+}
+
+.conv-msg-role {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+.conv-msg--user .conv-msg-role {
+  color: #1d4ed8;
+}
+
+.conv-msg-text {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 1023px) {
+  .gemini-live-banner-player {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .conversation-panel-card {
+    min-height: 150px;
+    max-height: 280px;
+  }
 }
 </style>

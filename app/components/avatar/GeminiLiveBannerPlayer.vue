@@ -1008,7 +1008,11 @@ const cumulativeUsageTotals = {
   input_audio_tokens: 0,
   output_text_tokens: 0,
   output_audio_tokens: 0,
+  rag_embedding_tokens: 0,
+  google_search_calls: 0,
 }
+let pendingTurnUsage = null
+let turnCountedGoogleSearch = false
 let lastAckedServerSeconds = 0
 let lastHeartbeatSentAtSec = 0
 let lastLocalPersistSec = 0
@@ -1205,6 +1209,7 @@ const startLiveBillingLoop = () => {
 
 const flushCurrentSegmentOnReconnect = () => {
   stopLiveBillingLoop()
+  commitPendingTurnUsage()
   const snapSid = billingSessionId
   const segActiveMs = getCurrentActiveDurationMs()
   const snapSec = Math.floor(segActiveMs / 1000)
@@ -1213,10 +1218,15 @@ const flushCurrentSegmentOnReconnect = () => {
   cumulativeUsageTotals.input_audio_tokens += usageTotals.input_audio_tokens || 0
   cumulativeUsageTotals.output_text_tokens += usageTotals.output_text_tokens || 0
   cumulativeUsageTotals.output_audio_tokens += usageTotals.output_audio_tokens || 0
+  cumulativeUsageTotals.rag_embedding_tokens += usageTotals.rag_embedding_tokens || 0
+  cumulativeUsageTotals.google_search_calls += usageTotals.google_search_calls || 0
   usageTotals.input_text_tokens = 0
   usageTotals.input_audio_tokens = 0
   usageTotals.output_text_tokens = 0
   usageTotals.output_audio_tokens = 0
+  usageTotals.rag_embedding_tokens = 0
+  usageTotals.google_search_calls = 0
+  turnCountedGoogleSearch = false
   billingSessionId = ''
   sessionStartTimeMs = 0
   pausedTotalMs = 0
@@ -1286,10 +1296,14 @@ const resetLogicalConversationState = () => {
   conversationStartedAtMs = 0
   accumulatedActiveDurationMs = 0
   hasSavedConversation = false
+  pendingTurnUsage = null
+  turnCountedGoogleSearch = false
   cumulativeUsageTotals.input_text_tokens = 0
   cumulativeUsageTotals.input_audio_tokens = 0
   cumulativeUsageTotals.output_text_tokens = 0
   cumulativeUsageTotals.output_audio_tokens = 0
+  cumulativeUsageTotals.rag_embedding_tokens = 0
+  cumulativeUsageTotals.google_search_calls = 0
 }
 
 const flushPendingPartialTranscripts = ({ logSuffix = 'flushed' } = {}) => {
@@ -1814,13 +1828,26 @@ const usageTotals = {
   output_text_tokens: 0,
   input_audio_tokens: 0,
   output_audio_tokens: 0,
+  rag_embedding_tokens: 0,
+  google_search_calls: 0,
+}
+
+const commitPendingTurnUsage = () => {
+  if (!pendingTurnUsage) return
+  usageTotals.input_text_tokens += pendingTurnUsage.input_text_tokens || 0
+  usageTotals.input_audio_tokens += pendingTurnUsage.input_audio_tokens || 0
+  usageTotals.output_text_tokens += pendingTurnUsage.output_text_tokens || 0
+  usageTotals.output_audio_tokens += pendingTurnUsage.output_audio_tokens || 0
+  pendingTurnUsage = null
 }
 
 const getCombinedUsageTotals = () => ({
-  input_text_tokens: (cumulativeUsageTotals.input_text_tokens || 0) + (usageTotals.input_text_tokens || 0),
-  input_audio_tokens: (cumulativeUsageTotals.input_audio_tokens || 0) + (usageTotals.input_audio_tokens || 0),
-  output_text_tokens: (cumulativeUsageTotals.output_text_tokens || 0) + (usageTotals.output_text_tokens || 0),
-  output_audio_tokens: (cumulativeUsageTotals.output_audio_tokens || 0) + (usageTotals.output_audio_tokens || 0),
+  input_text_tokens: (cumulativeUsageTotals.input_text_tokens || 0) + (usageTotals.input_text_tokens || 0) + (pendingTurnUsage?.input_text_tokens || 0),
+  input_audio_tokens: (cumulativeUsageTotals.input_audio_tokens || 0) + (usageTotals.input_audio_tokens || 0) + (pendingTurnUsage?.input_audio_tokens || 0),
+  output_text_tokens: (cumulativeUsageTotals.output_text_tokens || 0) + (usageTotals.output_text_tokens || 0) + (pendingTurnUsage?.output_text_tokens || 0),
+  output_audio_tokens: (cumulativeUsageTotals.output_audio_tokens || 0) + (usageTotals.output_audio_tokens || 0) + (pendingTurnUsage?.output_audio_tokens || 0),
+  rag_embedding_tokens: (cumulativeUsageTotals.rag_embedding_tokens || 0) + (usageTotals.rag_embedding_tokens || 0),
+  google_search_calls: (cumulativeUsageTotals.google_search_calls || 0) + (usageTotals.google_search_calls || 0),
 })
 
 const buildConversationSavePayload = (totalActiveMs, startedAtMs) => {
@@ -1852,6 +1879,8 @@ const buildConversationSavePayload = (totalActiveMs, startedAtMs) => {
       input_audio_tokens: combinedUsage.input_audio_tokens || 0,
       output_text_tokens: combinedUsage.output_text_tokens || 0,
       output_audio_tokens: combinedUsage.output_audio_tokens || 0,
+      rag_embedding_tokens: combinedUsage.rag_embedding_tokens || 0,
+      google_search_calls: combinedUsage.google_search_calls || 0,
       input_token_details: {
         text_tokens: combinedUsage.input_text_tokens || 0,
         audio_tokens: combinedUsage.input_audio_tokens || 0,
@@ -2381,6 +2410,8 @@ const handleToolCall = async (toolCall) => {
           query: args.query || '',
           topK: 8,
         })
+        const embTok = Number(res.data?.embedding_tokens) || 0
+        if (embTok > 0) usageTotals.rag_embedding_tokens += embTok
         const chunks = res.data?.results?.chunks || res.data?.chunks || []
         result = {
           context: chunks.map((c) => c.content || c).join('\n\n') || 'No matching passage found in the video.',
@@ -2833,6 +2864,8 @@ const resolveMissingQuizTimestamps = async () => {
           query: updated[idx].topic,
           topK: 3,
         })
+        const embTok = Number(res.data?.embedding_tokens) || 0
+        if (embTok > 0) usageTotals.rag_embedding_tokens += embTok
         const chunks = res.data?.results?.chunks || res.data?.chunks || []
         for (const c of chunks) {
           const detected = extractTimestampsFromText(c?.content || c || '')
@@ -3049,20 +3082,41 @@ const handleServerMessage = async (rawData) => {
     }
     let rText = 0
     let rAudio = 0
+    let hasThoughtModality = false
     for (const d of respDetails) {
       if (d?.modality === 'AUDIO') rAudio += Number(d.tokenCount) || 0
-      else rText += Number(d.tokenCount) || 0
+      else {
+        if (d?.modality === 'THOUGHT') hasThoughtModality = true
+        rText += Number(d.tokenCount) || 0
+      }
+    }
+    if (!hasThoughtModality && Number(u.thoughtsTokenCount) > 0) {
+      rText += Number(u.thoughtsTokenCount) || 0
     }
     if (!promptDetails.length && u.promptTokenCount) pText = Number(u.promptTokenCount) || 0
     if (!respDetails.length && u.responseTokenCount) rAudio = Number(u.responseTokenCount) || 0
 
-    usageTotals.input_text_tokens = Math.max(usageTotals.input_text_tokens, pText)
-    usageTotals.input_audio_tokens = Math.max(usageTotals.input_audio_tokens, pAudio)
-    usageTotals.output_text_tokens = Math.max(usageTotals.output_text_tokens, rText)
-    usageTotals.output_audio_tokens = Math.max(usageTotals.output_audio_tokens, rAudio)
+    if (!pendingTurnUsage) {
+      pendingTurnUsage = {
+        input_text_tokens: pText,
+        input_audio_tokens: pAudio,
+        output_text_tokens: rText,
+        output_audio_tokens: rAudio,
+      }
+    } else {
+      pendingTurnUsage.input_text_tokens = Math.max(pendingTurnUsage.input_text_tokens, pText)
+      pendingTurnUsage.input_audio_tokens = Math.max(pendingTurnUsage.input_audio_tokens, pAudio)
+      pendingTurnUsage.output_text_tokens = Math.max(pendingTurnUsage.output_text_tokens, rText)
+      pendingTurnUsage.output_audio_tokens = Math.max(pendingTurnUsage.output_audio_tokens, rAudio)
+    }
+
+    if (!msg.serverContent?.modelTurn || msg.serverContent?.turnComplete || msg.serverContent?.interrupted || msg.toolCall) {
+      commitPendingTurnUsage()
+    }
   }
 
   if (msg.toolCall) {
+    commitPendingTurnUsage()
     consecutiveUnansweredAudioEnds = 0
     zombieReconnectAttempts = 0
     await handleToolCall(msg.toolCall)
@@ -3073,6 +3127,8 @@ const handleServerMessage = async (rawData) => {
   if (!sc) return
 
   if (sc.interrupted) {
+    commitPendingTurnUsage()
+    turnCountedGoogleSearch = false
     devLog('⚡ Agent INTERRUPTED by user/audio')
     const cleanedPartialAi = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
     if (cleanedPartialAi) {
@@ -3137,6 +3193,13 @@ const handleServerMessage = async (rawData) => {
   if (sc.groundingMetadata) {
     devLog('🌐 Google Search grounding used:', sc.groundingMetadata)
     isSearchingWeb.value = true
+    const hasSearchPayload =
+      (Array.isArray(sc.groundingMetadata.webSearchQueries) && sc.groundingMetadata.webSearchQueries.length > 0) ||
+      (Array.isArray(sc.groundingMetadata.groundingChunks) && sc.groundingMetadata.groundingChunks.length > 0)
+    if (!turnCountedGoogleSearch && hasSearchPayload) {
+      usageTotals.google_search_calls += 1
+      turnCountedGoogleSearch = true
+    }
   }
 
   if (sc.modelTurn?.parts) {
@@ -3163,6 +3226,8 @@ const handleServerMessage = async (rawData) => {
   }
 
   if (sc.turnComplete) {
+    commitPendingTurnUsage()
+    turnCountedGoogleSearch = false
     agentTurnInProgress = false
     const wasInterrupted = turnWasInterrupted
     turnWasInterrupted = false
@@ -3399,10 +3464,14 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   liveUserTranscript.value = ''
   liveAiTranscript.value = ''
   pendingTurnMoments = []
+  pendingTurnUsage = null
+  turnCountedGoogleSearch = false
   usageTotals.input_text_tokens = 0
   usageTotals.input_audio_tokens = 0
   usageTotals.output_text_tokens = 0
   usageTotals.output_audio_tokens = 0
+  usageTotals.rag_embedding_tokens = 0
+  usageTotals.google_search_calls = 0
   timestampActions.value = []
   pendingSeekSeconds = null
   turnCompletedForPendingSeek = false
@@ -3789,6 +3858,7 @@ const cleanupAndPersist = async () => {
   depletedCutoffTriggered = false
   authStore.setLiveUnbilledSeconds(0)
 
+  commitPendingTurnUsage()
   const totalActiveMs = accumulatedActiveDurationMs + activeDurationMs
   const logicalStartMs = conversationStartedAtMs || startedAtMs || Date.now()
   if (!hasSavedConversation && props.projectUid && (totalActiveMs >= 2000 || transcriptEntries.length > 0)) {
@@ -3802,14 +3872,20 @@ const cleanupAndPersist = async () => {
   accumulatedActiveDurationMs = 0
   conversationStartedAtMs = 0
   logicalConversationId = ''
+  pendingTurnUsage = null
+  turnCountedGoogleSearch = false
   cumulativeUsageTotals.input_text_tokens = 0
   cumulativeUsageTotals.input_audio_tokens = 0
   cumulativeUsageTotals.output_text_tokens = 0
   cumulativeUsageTotals.output_audio_tokens = 0
+  cumulativeUsageTotals.rag_embedding_tokens = 0
+  cumulativeUsageTotals.google_search_calls = 0
   usageTotals.input_text_tokens = 0
   usageTotals.input_audio_tokens = 0
   usageTotals.output_text_tokens = 0
   usageTotals.output_audio_tokens = 0
+  usageTotals.rag_embedding_tokens = 0
+  usageTotals.google_search_calls = 0
 
   emit('close')
 }

@@ -638,8 +638,27 @@ const appendConversationMessage = (role, content, { persist = true, moments = nu
     pendingTurnMoments = []
   }
   if (!clean && attachedMoments.length === 0) return
-  if (persist && clean) {
-    transcriptEntries.push({ role, content: clean })
+  if (persist) {
+    const momentSummary = attachedMoments
+      .map((m) => (m?.label ? `[${m.clock}] ${m.label}` : `[${m.clock}]`))
+      .filter(Boolean)
+      .join(' | ')
+    const persistedContent = clean || momentSummary
+    if (persistedContent) {
+      transcriptEntries.push({
+        role,
+        content: persistedContent,
+        ...(attachedMoments.length > 0
+          ? {
+              moments: attachedMoments.map((m) => ({
+                seconds: m.seconds,
+                clock: m.clock,
+                label: m.label,
+              })),
+            }
+          : {}),
+      })
+    }
   }
   conversationMessages.value.push({
     id: ++conversationMsgSeq,
@@ -657,6 +676,7 @@ const resetConversationUI = () => {
   pendingTurnMoments = []
   showShareMenu.value = false
   copyFeedback.value = false
+  resetLogicalConversationState()
 }
 
 const escapeHtml = (str) =>
@@ -980,6 +1000,15 @@ let sessionStartTimeMs = 0
 let pausedTotalMs = 0
 let pauseStartedAtMs = 0
 let billingSessionId = ''
+let logicalConversationId = ''
+let conversationStartedAtMs = 0
+let accumulatedActiveDurationMs = 0
+const cumulativeUsageTotals = {
+  input_text_tokens: 0,
+  input_audio_tokens: 0,
+  output_text_tokens: 0,
+  output_audio_tokens: 0,
+}
 let lastAckedServerSeconds = 0
 let lastHeartbeatSentAtSec = 0
 let lastLocalPersistSec = 0
@@ -1000,6 +1029,10 @@ const getCurrentActiveDurationMs = () => {
   if (!sessionStartTimeMs) return 0
   const currentPause = pauseStartedAtMs ? (Date.now() - pauseStartedAtMs) : 0
   return Math.max(0, Date.now() - sessionStartTimeMs - pausedTotalMs - currentPause)
+}
+
+const getTotalConversationActiveDurationMs = () => {
+  return accumulatedActiveDurationMs + getCurrentActiveDurationMs()
 }
 
 const getPendingBillingStorageKey = () => `talkiz_pending_billing_${authStore.clientUid || 'anon'}`
@@ -1173,7 +1206,17 @@ const startLiveBillingLoop = () => {
 const flushCurrentSegmentOnReconnect = () => {
   stopLiveBillingLoop()
   const snapSid = billingSessionId
-  const snapSec = Math.floor(getCurrentActiveDurationMs() / 1000)
+  const segActiveMs = getCurrentActiveDurationMs()
+  const snapSec = Math.floor(segActiveMs / 1000)
+  accumulatedActiveDurationMs += segActiveMs
+  cumulativeUsageTotals.input_text_tokens += usageTotals.input_text_tokens || 0
+  cumulativeUsageTotals.input_audio_tokens += usageTotals.input_audio_tokens || 0
+  cumulativeUsageTotals.output_text_tokens += usageTotals.output_text_tokens || 0
+  cumulativeUsageTotals.output_audio_tokens += usageTotals.output_audio_tokens || 0
+  usageTotals.input_text_tokens = 0
+  usageTotals.input_audio_tokens = 0
+  usageTotals.output_text_tokens = 0
+  usageTotals.output_audio_tokens = 0
   billingSessionId = ''
   sessionStartTimeMs = 0
   pausedTotalMs = 0
@@ -1193,6 +1236,35 @@ const handlePageHide = () => {
   if (sessionStartTimeMs && billingSessionId) {
     syncBillingTime({ final: true, useBeacon: true })
   }
+  flushPendingPartialTranscripts({ logSuffix: 'pagehide' })
+  const totalActiveMs = getTotalConversationActiveDurationMs()
+  if (
+    !hasSavedConversation &&
+    props.projectUid &&
+    logicalConversationId &&
+    (transcriptEntries.length > 0 || totalActiveMs >= 2000) &&
+    typeof window !== 'undefined'
+  ) {
+    const startedAtMs = conversationStartedAtMs || sessionStartTimeMs || Date.now()
+    const url = `${getHost()}/conversations/save`
+    const json = JSON.stringify(buildConversationSavePayload(totalActiveMs, startedAtMs))
+    let sent = false
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        sent = navigator.sendBeacon(url, new Blob([json], { type: 'text/plain;charset=UTF-8' }))
+      }
+    } catch {
+      sent = false
+    }
+    if (!sent && typeof fetch === 'function') {
+      fetch(url, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: json,
+      }).catch(() => {})
+    }
+  }
 }
 
 const handleVisibilityChange = () => {
@@ -1207,6 +1279,38 @@ let pendingQuizUserAnswer = ''
 let pendingInitialQuestion = null
 let isExternalMediaPlaying = false
 let hasSavedConversation = false
+
+const resetLogicalConversationState = () => {
+  transcriptEntries = []
+  logicalConversationId = ''
+  conversationStartedAtMs = 0
+  accumulatedActiveDurationMs = 0
+  hasSavedConversation = false
+  cumulativeUsageTotals.input_text_tokens = 0
+  cumulativeUsageTotals.input_audio_tokens = 0
+  cumulativeUsageTotals.output_text_tokens = 0
+  cumulativeUsageTotals.output_audio_tokens = 0
+}
+
+const flushPendingPartialTranscripts = ({ logSuffix = 'flushed' } = {}) => {
+  liveUserTranscript.value = ''
+  liveAiTranscript.value = ''
+  const pendingUser = currentUserTranscript.replace(/<ctrl\d+>/gi, '').trim()
+  if (pendingUser) {
+    devLog(`🧑 USER (${logSuffix}):`, pendingUser)
+    appendConversationMessage('user', pendingUser)
+  }
+  currentUserTranscript = ''
+  const pendingAi = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
+  if (pendingAi) {
+    devLog(`🤖 AI (${logSuffix}):`, pendingAi)
+    appendConversationMessage('assistant', pendingAi)
+  } else if (pendingTurnMoments.length > 0) {
+    appendConversationMessage('assistant', '')
+  }
+  currentAiTranscript = ''
+  pendingTurnMoments = []
+}
 let setupCompleted = false
 let retriedWithFallbackVoice = false
 let quizReconnectAttempts = 0
@@ -1299,8 +1403,7 @@ const recoverFromPoisonedSession = (questionText = '') => {
   closeSocketQuietly(oldWs)
   stopMicCapture()
   stopScheduledAudio()
-  currentUserTranscript = ''
-  currentAiTranscript = ''
+  flushPendingPartialTranscripts({ logSuffix: 'pre-reconnect' })
   pendingQuizUserAnswer = ''
   bannerState.value = 'initial'
   flushCurrentSegmentOnReconnect()
@@ -1329,8 +1432,7 @@ const recoverUnresponsiveSession = () => {
   closeSocketQuietly(oldWs)
   stopMicCapture()
   stopScheduledAudio()
-  currentUserTranscript = ''
-  currentAiTranscript = ''
+  flushPendingPartialTranscripts({ logSuffix: 'pre-reconnect' })
   pendingQuizUserAnswer = ''
   bannerState.value = 'initial'
   flushCurrentSegmentOnReconnect()
@@ -1712,6 +1814,56 @@ const usageTotals = {
   output_text_tokens: 0,
   input_audio_tokens: 0,
   output_audio_tokens: 0,
+}
+
+const getCombinedUsageTotals = () => ({
+  input_text_tokens: (cumulativeUsageTotals.input_text_tokens || 0) + (usageTotals.input_text_tokens || 0),
+  input_audio_tokens: (cumulativeUsageTotals.input_audio_tokens || 0) + (usageTotals.input_audio_tokens || 0),
+  output_text_tokens: (cumulativeUsageTotals.output_text_tokens || 0) + (usageTotals.output_text_tokens || 0),
+  output_audio_tokens: (cumulativeUsageTotals.output_audio_tokens || 0) + (usageTotals.output_audio_tokens || 0),
+})
+
+const buildConversationSavePayload = (totalActiveMs, startedAtMs) => {
+  const durationSec = Math.round(totalActiveMs / 1000)
+  const durationMin = Math.floor(durationSec / 60)
+  const durationRemSec = durationSec % 60
+  const durationFormatted = `${durationMin}m ${durationRemSec}s`
+
+  const combinedUsage = getCombinedUsageTotals()
+  const totalInputTokens = (combinedUsage.input_text_tokens || 0) + (combinedUsage.input_audio_tokens || 0)
+  const totalOutputTokens = (combinedUsage.output_text_tokens || 0) + (combinedUsage.output_audio_tokens || 0)
+
+  return {
+    projectUid: props.projectUid,
+    conversationSessionId: logicalConversationId || undefined,
+    transcript: [...transcriptEntries],
+    duration: {
+      milliseconds: totalActiveMs,
+      seconds: durationSec,
+      formatted: durationFormatted,
+    },
+    timestamp: new Date(startedAtMs || Date.now()).toISOString(),
+    tokenUsage: {
+      provider: 'gemini-live',
+      input_tokens: totalInputTokens,
+      output_tokens: totalOutputTokens,
+      total_tokens: totalInputTokens + totalOutputTokens,
+      input_text_tokens: combinedUsage.input_text_tokens || 0,
+      input_audio_tokens: combinedUsage.input_audio_tokens || 0,
+      output_text_tokens: combinedUsage.output_text_tokens || 0,
+      output_audio_tokens: combinedUsage.output_audio_tokens || 0,
+      input_token_details: {
+        text_tokens: combinedUsage.input_text_tokens || 0,
+        audio_tokens: combinedUsage.input_audio_tokens || 0,
+      },
+      output_token_details: {
+        text_tokens: combinedUsage.output_text_tokens || 0,
+        audio_tokens: combinedUsage.output_audio_tokens || 0,
+      },
+    },
+    playerLang: props.projectConfig?.proj_admin_language || 'en',
+    billingMode: 'per_second',
+  }
 }
 
 const useRag = computed(() => {
@@ -2742,7 +2894,7 @@ const finalizeQuizFromLocalSteps = (feedbackText = '') => {
     label: m.label,
     url: buildYoutubeTimestampUrl(m.seconds),
   }))
-  appendConversationMessage('assistant', conclusionMsg, { persist: false, moments: conclusionMoments })
+  appendConversationMessage('assistant', conclusionMsg, { moments: conclusionMoments })
 
   nextTick(() => {
     if (bannerCardEl.value) {
@@ -2853,6 +3005,8 @@ const handleServerMessage = async (rawData) => {
     speakerState.value = 'listening'
     hasSessionStarted.value = true
     sessionStartTimeMs = Date.now()
+    if (!conversationStartedAtMs) conversationStartedAtMs = sessionStartTimeMs
+    if (!logicalConversationId) logicalConversationId = createBillingSessionId()
     billingSessionId = createBillingSessionId()
     lastAckedServerSeconds = 0
     lastHeartbeatSentAtSec = 0
@@ -3204,7 +3358,7 @@ const handleServerMessage = async (rawData) => {
       currentAiTranscript = ''
       liveAiTranscript.value = ''
       if (pendingTurnMoments.length > 0) {
-        appendConversationMessage('assistant', '', { persist: false })
+        appendConversationMessage('assistant', '')
       }
     }
     if (pendingEndConversation) {
@@ -3230,7 +3384,10 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   if (bannerState.value === 'connecting' || bannerState.value === 'conversation') return
   errorMessage.value = ''
   conversationEnded.value = false
-  hasSavedConversation = false
+  if (!logicalConversationId) {
+    logicalConversationId = createBillingSessionId()
+    hasSavedConversation = false
+  }
   setupCompleted = false
   if (!forcedVoice) {
     retriedWithFallbackVoice = false
@@ -3239,7 +3396,6 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
   isMuted.value = false
   pausedTotalMs = 0
   pauseStartedAtMs = 0
-  transcriptEntries = []
   liveUserTranscript.value = ''
   liveAiTranscript.value = ''
   pendingTurnMoments = []
@@ -3390,12 +3546,14 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
       if (sessionId !== activeSessionId) return
       if (isPaused.value) {
         devLog('💤 Idle WebSocket closed while paused — staying paused until user resumes')
+        flushPendingPartialTranscripts({ logSuffix: 'paused-close' })
         ws = null
         return
       }
 
-      const flushedUser = (pendingQuizUserAnswer || currentUserTranscript.trim()).trim()
-      const flushedAi = currentAiTranscript.trim()
+      const rawCurrentUser = currentUserTranscript.replace(/<ctrl\d+>/gi, '').trim()
+      const flushedUser = (pendingQuizUserAnswer || rawCurrentUser).trim()
+      const flushedAi = currentAiTranscript.replace(/<ctrl\d+>/gi, '').trim()
       if (quizActive.value && !quizResult.value && flushedUser && flushedAi) {
         pendingQuizUserAnswer = ''
         currentUserTranscript = ''
@@ -3404,7 +3562,9 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         liveAiTranscript.value = ''
         devLog('🧑 USER (flushed):', flushedUser)
         devLog('🤖 AI (flushed):', flushedAi)
-        appendConversationMessage('user', flushedUser)
+        if (rawCurrentUser) {
+          appendConversationMessage('user', rawCurrentUser)
+        }
         appendConversationMessage('assistant', flushedAi)
         evaluateQuizTurn(flushedUser, flushedAi)
         if (quizAnsweredCount.value >= activeQuizTotal.value && !quizResult.value) {
@@ -3441,10 +3601,7 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
         const resumePrompt = buildQuizResumePrompt(nextQ, true)
         devLog(`🔄 Auto-reconnecting quiz at Question ${nextQ}/${activeQuizTotal.value}${reconnectDelayMs ? ` in ${reconnectDelayMs}ms` : ''}...`)
         stopScheduledAudio()
-        currentUserTranscript = ''
-        currentAiTranscript = ''
-        liveUserTranscript.value = ''
-        liveAiTranscript.value = ''
+        flushPendingPartialTranscripts({ logSuffix: 'pre-reconnect' })
         pendingQuizUserAnswer = ''
         ws = null
         flushCurrentSegmentOnReconnect()
@@ -3488,15 +3645,12 @@ const startSession = async (initialQuestion = null, forcedVoice = null) => {
           resumePrompt = isFr.value
             ? `L'utilisateur vient de te poser cette question : "${questionToReplay}". Réponds directement et de façon concise en te basant sur la vidéo, SANS dire bonjour à nouveau.`
             : `The user just asked: "${questionToReplay}". Answer directly and concisely based on the video WITHOUT greeting again.`
-        } else if (lastInitialQuestion && transcriptEntries.length === 0) {
+        } else if (lastInitialQuestion && !transcriptEntries.some((e) => e.role === 'assistant')) {
           resumePrompt = lastInitialQuestion
         }
         devLog(`🔄 Auto-reconnecting voice session after code=${evt.code}${questionToReplay ? ' (replaying user question)' : ''}${reconnectDelayMs ? ` in ${reconnectDelayMs}ms` : ''}...`)
         stopScheduledAudio()
-        currentUserTranscript = ''
-        currentAiTranscript = ''
-        liveUserTranscript.value = ''
-        liveAiTranscript.value = ''
+        flushPendingPartialTranscripts({ logSuffix: 'pre-reconnect' })
         pendingQuizUserAnswer = ''
         ws = null
         flushCurrentSegmentOnReconnect()
@@ -3617,21 +3771,7 @@ const cleanupAndPersist = async () => {
   emptyTurnReconnectCount = 0
 
   // Flush any in-progress partial transcripts
-  liveUserTranscript.value = ''
-  liveAiTranscript.value = ''
-  if (currentUserTranscript.trim()) {
-    const flushedUser = currentUserTranscript.trim()
-    devLog('🧑 USER (flushed):', flushedUser)
-    appendConversationMessage('user', flushedUser)
-    currentUserTranscript = ''
-  }
-  if (currentAiTranscript.trim()) {
-    const flushedAi = currentAiTranscript.trim()
-    devLog('🤖 AI (flushed):', flushedAi)
-    appendConversationMessage('assistant', flushedAi)
-    currentAiTranscript = ''
-  }
-  pendingTurnMoments = []
+  flushPendingPartialTranscripts({ logSuffix: 'flushed' })
 
   const finalBillingSec = Math.floor(activeDurationMs / 1000)
   if (finalBillingSessionId && props.projectUid && finalBillingSec >= 1) {
@@ -3649,52 +3789,27 @@ const cleanupAndPersist = async () => {
   depletedCutoffTriggered = false
   authStore.setLiveUnbilledSeconds(0)
 
-  if (!hasSavedConversation && activeDurationMs >= 2000 && props.projectUid) {
+  const totalActiveMs = accumulatedActiveDurationMs + activeDurationMs
+  const logicalStartMs = conversationStartedAtMs || startedAtMs || Date.now()
+  if (!hasSavedConversation && props.projectUid && (totalActiveMs >= 2000 || transcriptEntries.length > 0)) {
     hasSavedConversation = true
-    const durationSec = Math.round(activeDurationMs / 1000)
-    const durationMin = Math.floor(durationSec / 60)
-    const durationRemSec = durationSec % 60
-    const durationFormatted = `${durationMin}m ${durationRemSec}s`
-
-    const totalInputTokens = (usageTotals.input_text_tokens || 0) + (usageTotals.input_audio_tokens || 0)
-    const totalOutputTokens = (usageTotals.output_text_tokens || 0) + (usageTotals.output_audio_tokens || 0)
-    const normalizedTokenUsage = {
-      provider: 'gemini-live',
-      input_tokens: totalInputTokens,
-      output_tokens: totalOutputTokens,
-      total_tokens: totalInputTokens + totalOutputTokens,
-      input_text_tokens: usageTotals.input_text_tokens || 0,
-      input_audio_tokens: usageTotals.input_audio_tokens || 0,
-      output_text_tokens: usageTotals.output_text_tokens || 0,
-      output_audio_tokens: usageTotals.output_audio_tokens || 0,
-      input_token_details: {
-        text_tokens: usageTotals.input_text_tokens || 0,
-        audio_tokens: usageTotals.input_audio_tokens || 0,
-      },
-      output_token_details: {
-        text_tokens: usageTotals.output_text_tokens || 0,
-        audio_tokens: usageTotals.output_audio_tokens || 0,
-      },
-    }
-
     try {
-      await apiClient().post('/conversations/save', {
-        projectUid: props.projectUid,
-        transcript: transcriptEntries,
-        duration: {
-          milliseconds: activeDurationMs,
-          seconds: durationSec,
-          formatted: durationFormatted,
-        },
-        timestamp: new Date(startedAtMs).toISOString(),
-        tokenUsage: normalizedTokenUsage,
-        playerLang: props.projectConfig?.proj_admin_language || 'en',
-        billingMode: 'per_second',
-      })
+      await apiClient().post('/conversations/save', buildConversationSavePayload(totalActiveMs, logicalStartMs))
     } catch (e) {
       console.warn('[GeminiLive] Failed to save conversation:', e?.message || e)
     }
   }
+  accumulatedActiveDurationMs = 0
+  conversationStartedAtMs = 0
+  logicalConversationId = ''
+  cumulativeUsageTotals.input_text_tokens = 0
+  cumulativeUsageTotals.input_audio_tokens = 0
+  cumulativeUsageTotals.output_text_tokens = 0
+  cumulativeUsageTotals.output_audio_tokens = 0
+  usageTotals.input_text_tokens = 0
+  usageTotals.input_audio_tokens = 0
+  usageTotals.output_text_tokens = 0
+  usageTotals.output_audio_tokens = 0
 
   emit('close')
 }
@@ -3730,7 +3845,7 @@ const handleSuggestedQuestion = (q) => {
   timestampActions.value = []
   activeQuestionText.value = q
   hasUserInteractedInSession.value = true
-  appendConversationMessage('user', q, { persist: false })
+  appendConversationMessage('user', q)
   const questionPrompt = props.hasEmbeddedYoutubePlayer
     ? `${q}\n(Instruction: Answer concisely out loud based on the video, and when helpful call display_video_buttons with the exact MM:SS timestamps and short titles.)`
     : q
@@ -3744,6 +3859,8 @@ const handleSuggestedQuestion = (q) => {
       isPaused.value = false
       isMuted.value = false
       bannerState.value = 'initial'
+      flushPendingPartialTranscripts({ logSuffix: 'pre-reconnect' })
+      flushCurrentSegmentOnReconnect()
       startSession(questionPrompt)
       return
     }
@@ -3794,6 +3911,8 @@ const startQuizSession = () => {
       isPaused.value = false
       isMuted.value = false
       bannerState.value = 'initial'
+      flushPendingPartialTranscripts({ logSuffix: 'pre-reconnect' })
+      flushCurrentSegmentOnReconnect()
       startSession(prompt)
       return
     }
@@ -3816,6 +3935,7 @@ const startFeynmanChallenge = () => {
   quizResult.value = null
   activeQuestionText.value = ''
   if (bannerState.value === 'initial') {
+    resetConversationUI()
     startSession(
       isFr.value
         ? 'Lançons le Défi Feynman ! Joue le rôle d\'un débutant curieux et demande-moi de t\'expliquer simplement le sujet principal de cette vidéo avec mes propres mots.'
@@ -3958,7 +4078,7 @@ onBeforeUnmount(() => {
     clearTimeout(reconnectDelayTimer)
     reconnectDelayTimer = null
   }
-  if (ws || captureStream || playbackContext || billingSessionId) {
+  if (ws || captureStream || playbackContext || billingSessionId || (!hasSavedConversation && logicalConversationId && transcriptEntries.length > 0)) {
     cleanupAndPersist()
   }
 })
